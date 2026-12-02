@@ -46,6 +46,8 @@ public:
     virtual std::string getNombre() const = 0;
     virtual std::string getInstrucciones() const = 0;
     virtual bool puedeIniciar(std::string& motivo) const;           // base: 2 a 4 jugadores
+    // Disponibilidad previa, consultable ANTES de pedir participantes (base: siempre true).
+    virtual bool isDisponible(std::string& motivo) const;
     virtual void iniciarPartida(Consola& consola) = 0;
     virtual ResultadoTurno ejecutarAccion(Consola& consola) = 0;
     virtual ResultadoPartida getResultado() const = 0;              // valido si isTerminada()

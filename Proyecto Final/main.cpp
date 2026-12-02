@@ -1,4 +1,4 @@
-#include "nucleo/SistemaConsola.h"
+#include "src/nucleo/SistemaConsola.h"
 
 using namespace std;
 

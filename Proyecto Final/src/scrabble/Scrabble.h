@@ -21,7 +21,8 @@ public:
     TipoJuego getTipo() const override;
     std::string getNombre() const override;
     std::string getInstrucciones() const override;
-    bool puedeIniciar(std::string& motivo) const override;   // exige diccionario cargado
+    bool isDisponible(std::string& motivo) const override;   // exige diccionario cargado
+    bool puedeIniciar(std::string& motivo) const override;
     void iniciarPartida(Consola& consola) override;
     ResultadoTurno ejecutarAccion(Consola& consola) override;
     ResultadoPartida getResultado() const override;

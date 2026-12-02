@@ -29,15 +29,19 @@ string Scrabble::getInstrucciones() const {
            "[Version base: las reglas completas se implementan en la siguiente entrega.]";
 }
 
-bool Scrabble::puedeIniciar(string& motivo) const {
-    if (!Juego::puedeIniciar(motivo)) {
-        return false;
-    }
+bool Scrabble::isDisponible(string& motivo) const {
     if (diccionario_ == nullptr || !diccionario_->isCargado()) {
         motivo = "Scrabble no esta disponible: falta datos/diccionario.txt valido.";
         return false;
     }
     return true;
+}
+
+bool Scrabble::puedeIniciar(string& motivo) const {
+    if (!Juego::puedeIniciar(motivo)) {
+        return false;
+    }
+    return isDisponible(motivo);
 }
 
 void Scrabble::iniciarPartida(Consola& consola) {

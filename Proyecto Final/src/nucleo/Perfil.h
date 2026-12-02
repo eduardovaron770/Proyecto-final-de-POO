@@ -13,6 +13,7 @@ public:
 
     const std::string& getId() const;
     const std::string& getNombre() const;
+    bool setNombre(const std::string& nombre);   // valida formato (1..30 chars, sin | , ;)
     const ResumenJuego& getResumen(TipoJuego juego) const;
 
     // Incrementa "terminadas" y la categoria correspondiente.

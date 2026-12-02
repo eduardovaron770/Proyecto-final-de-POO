@@ -12,6 +12,23 @@
 
 using namespace std;
 
+namespace {
+
+// Trunca a lo sumo "maximoBytes" sin partir una secuencia UTF-8 por la mitad.
+string truncarUtf8(const string& texto, size_t maximoBytes) {
+    if (texto.size() <= maximoBytes) {
+        return texto;
+    }
+    size_t corte = maximoBytes;
+    // Los bytes de continuacion UTF-8 tienen la forma 10xxxxxx: retroceder hasta el inicio.
+    while (corte > 0 && (static_cast<unsigned char>(texto[corte]) & 0xC0) == 0x80) {
+        --corte;
+    }
+    return texto.substr(0, corte);
+}
+
+}  // namespace
+
 SistemaConsola::SistemaConsola()
     : consola_(cin, cout),
       archivos_("datos"),
@@ -79,8 +96,12 @@ int SistemaConsola::ejecutar() {
 void SistemaConsola::cargarDiccionario() {
     string error;
     if (diccionario_.cargar(archivos_.getRuta("diccionario.txt"), error)) {
-        consola_.escribirLinea("Diccionario cargado: " + to_string(diccionario_.getTamano()) +
-                               " palabras.");
+        string aviso = "Diccionario cargado: " + to_string(diccionario_.getTamano()) + " palabras.";
+        if (diccionario_.getLineasIgnoradas() > 0) {
+            aviso += " Se ignoraron " + to_string(diccionario_.getLineasIgnoradas()) +
+                     " lineas con caracteres fuera de A-Z.";
+        }
+        consola_.escribirLinea(aviso);
     } else {
         consola_.escribirLinea("Aviso: " + error + " Scrabble no estara disponible.");
     }
@@ -199,6 +220,15 @@ void SistemaConsola::menuNuevaPartida() {
         return;
     }
     resultadoRegistrado_ = false;
+
+    // Disponibilidad previa: evita pedir participantes para una partida que no podra iniciar.
+    string motivoNoDisponible;
+    if (!juegoActivo_->isDisponible(motivoNoDisponible)) {
+        consola_.escribirLinea(motivoNoDisponible);
+        liberarJuegoActivo();
+        return;
+    }
+
     consola_.escribirLinea();
     consola_.escribirLinea(juegoActivo_->getInstrucciones());
 
@@ -224,9 +254,7 @@ void SistemaConsola::menuNuevaPartida() {
         }
         nombrePartida += jugadores[i]->getNombre();
     }
-    if (nombrePartida.size() > 40) {
-        nombrePartida = nombrePartida.substr(0, 40);
-    }
+    nombrePartida = truncarUtf8(nombrePartida, 40);
     setNombrePartidaActual(nombrePartida);
 
     jugarPartidaActiva();

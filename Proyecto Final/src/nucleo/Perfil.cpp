@@ -1,5 +1,7 @@
 #include "Perfil.h"
 
+#include "RegistroJugadores.h"
+
 using namespace std;
 
 Perfil::Perfil(const string& id, const string& nombre)
@@ -14,6 +16,14 @@ const string& Perfil::getId() const {
 
 const string& Perfil::getNombre() const {
     return nombre_;
+}
+
+bool Perfil::setNombre(const string& nombre) {
+    if (!RegistroJugadores::nombreValido(nombre)) {
+        return false;
+    }
+    nombre_ = nombre;
+    return true;
 }
 
 const ResumenJuego& Perfil::getResumen(TipoJuego juego) const {

@@ -69,6 +69,8 @@ int Juego::getPasesConsecutivos() const {
     return pasesConsecutivos_;
 }
 
+// Durante la partida el contador PUEDE llegar a N (todos pasaron: la partida termina por
+// bloqueo/pases consecutivos), por eso aqui el limite es pases <= N.
 bool Juego::setPasesConsecutivos(int pases) {
     if (pases < 0) {
         return false;
@@ -88,6 +90,8 @@ void Juego::setTerminada(bool terminada) {
     terminada_ = terminada;
 }
 
+// Una partida solo se guarda al inicio de un turno y una partida terminada nunca se guarda,
+// por lo que un estado recuperable cumple pases < N (distinto del limite de setPases...).
 bool Juego::restaurarEstadoComun(size_t turno, int pases) {
     if (turno >= jugadores_.size() || pases < 0 ||
         static_cast<size_t>(pases) >= jugadores_.size()) {
@@ -115,6 +119,10 @@ ComandoTurno Juego::solicitarComando(Consola& consola) {
         return ComandoTurno::ABANDONAR;
     }
     return jugador->elegirComandoPrevio(consola);
+}
+
+bool Juego::isDisponible(string& /*motivo*/) const {
+    return true;
 }
 
 bool Juego::puedeIniciar(string& motivo) const {
