@@ -32,36 +32,7 @@
 			<Add option="-Wall" />
 			<Add option="-fexceptions" />
 		</Compiler>
-		<Unit filename="src/domino/Domino.cpp" />
-		<Unit filename="src/domino/Domino.h" />
-		<Unit filename="src/juegos/Juego.cpp" />
-		<Unit filename="src/juegos/Juego.h" />
-		<Unit filename="src/juegos/Jugador.cpp" />
-		<Unit filename="src/juegos/Jugador.h" />
-		<Unit filename="src/juegos/JugadorBot.cpp" />
-		<Unit filename="src/juegos/JugadorBot.h" />
-		<Unit filename="src/juegos/JugadorHumano.cpp" />
-		<Unit filename="src/juegos/JugadorHumano.h" />
-		<Unit filename="src/main.cpp" />
-		<Unit filename="src/nucleo/Consola.cpp" />
-		<Unit filename="src/nucleo/Consola.h" />
-		<Unit filename="src/nucleo/FabricaJuegos.cpp" />
-		<Unit filename="src/nucleo/FabricaJuegos.h" />
-		<Unit filename="src/nucleo/Perfil.cpp" />
-		<Unit filename="src/nucleo/Perfil.h" />
-		<Unit filename="src/nucleo/RegistroJugadores.cpp" />
-		<Unit filename="src/nucleo/RegistroJugadores.h" />
-		<Unit filename="src/nucleo/ServicioEstadisticas.cpp" />
-		<Unit filename="src/nucleo/ServicioEstadisticas.h" />
-		<Unit filename="src/nucleo/SistemaConsola.cpp" />
-		<Unit filename="src/nucleo/SistemaConsola.h" />
-		<Unit filename="src/nucleo/Tipos.h" />
-		<Unit filename="src/persistencia/GestorArchivos.cpp" />
-		<Unit filename="src/persistencia/GestorArchivos.h" />
-		<Unit filename="src/scrabble/Diccionario.cpp" />
-		<Unit filename="src/scrabble/Diccionario.h" />
-		<Unit filename="src/scrabble/Scrabble.cpp" />
-		<Unit filename="src/scrabble/Scrabble.h" />
+		<Unit filename="main.cpp" />
 		<Extensions>
 			<lib_finder disable_auto="1" />
 		</Extensions>

@@ -61,6 +61,67 @@ bool GestorArchivos::existe(const string& nombre) const {
     return archivoSePuedeAbrir(getRuta(nombre));
 }
 
+bool GestorArchivos::apartarArchivo(const string& nombre, const string& sufijo,
+                                    string& destino) const {
+    destino.clear();
+    if (!existe(nombre)) {
+        return true;
+    }
+    string candidato = nombre + sufijo;
+    int intento = 1;
+    while (existe(candidato) && intento < 100) {
+        candidato = nombre + sufijo + to_string(intento);
+        ++intento;
+    }
+    if (existe(candidato)) {
+        return false;
+    }
+    if (std::rename(getRuta(nombre).c_str(), getRuta(candidato).c_str()) != 0) {
+        return false;
+    }
+    destino = candidato;
+    return true;
+}
+
+vector<string> GestorArchivos::dividir(const string& texto, char separador) {
+    vector<string> partes;
+    string actual;
+    for (size_t i = 0; i < texto.size(); ++i) {
+        if (texto[i] == separador) {
+            partes.push_back(actual);
+            actual.clear();
+        } else {
+            actual += texto[i];
+        }
+    }
+    partes.push_back(actual);
+    return partes;
+}
+
+bool GestorArchivos::aEntero(const string& texto, int& valor) {
+    if (texto.empty()) {
+        return false;
+    }
+    size_t posicion = 0;
+    bool negativo = false;
+    if (texto[0] == '-') {
+        negativo = true;
+        posicion = 1;
+    }
+    if (posicion >= texto.size() || texto.size() - posicion > 9) {
+        return false;
+    }
+    int acumulado = 0;
+    for (; posicion < texto.size(); ++posicion) {
+        if (texto[posicion] < '0' || texto[posicion] > '9') {
+            return false;
+        }
+        acumulado = acumulado * 10 + (texto[posicion] - '0');
+    }
+    valor = negativo ? -acumulado : acumulado;
+    return true;
+}
+
 uint32_t GestorArchivos::checksum(const string& datos) {
     uint32_t valor = 0x811C9DC5u;
     for (size_t i = 0; i < datos.size(); ++i) {

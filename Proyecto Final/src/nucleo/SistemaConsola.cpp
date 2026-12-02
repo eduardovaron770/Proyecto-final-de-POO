@@ -35,6 +35,8 @@ SistemaConsola::SistemaConsola()
       registro_(),
       estadisticas_(),
       diccionario_(),
+      repoJugadores_(archivos_),
+      repoEstadisticas_(archivos_),
       fabrica_(&diccionario_),
       juegoActivo_(nullptr),
       idRanuraActual_(0),
@@ -82,6 +84,7 @@ bool SistemaConsola::isPartidaActiva() const {
 
 int SistemaConsola::ejecutar() {
     try {
+        cargarDatosGuardados();
         cargarDiccionario();
         menuPrincipal();
     } catch (const exception& excepcion) {
@@ -91,6 +94,40 @@ int SistemaConsola::ejecutar() {
     }
     liberarJuegoActivo();
     return 0;
+}
+
+void SistemaConsola::cargarDatosGuardados() {
+    string mensaje;
+    // Primero los jugadores: las estadisticas se validan contra ellos.
+    repoJugadores_.cargar(registro_, mensaje);
+    if (!mensaje.empty()) {
+        consola_.escribirLinea(mensaje);
+    }
+    repoEstadisticas_.cargar(registro_, estadisticas_, mensaje);
+    if (!mensaje.empty()) {
+        consola_.escribirLinea(mensaje);
+    }
+}
+
+void SistemaConsola::guardarJugadores() {
+    string mensaje;
+    if (!repoJugadores_.guardar(registro_, mensaje)) {
+        consola_.escribirLinea("Aviso: no se pudieron guardar los jugadores en disco: " + mensaje);
+        consola_.escribirLinea("Los datos siguen en memoria durante esta sesion.");
+    } else if (!mensaje.empty()) {
+        consola_.escribirLinea(mensaje);
+    }
+}
+
+void SistemaConsola::guardarEstadisticas() {
+    string mensaje;
+    if (!repoEstadisticas_.guardar(registro_, estadisticas_, mensaje)) {
+        consola_.escribirLinea("Aviso: no se pudieron guardar las estadisticas en disco: " +
+                               mensaje);
+        consola_.escribirLinea("Los datos siguen en memoria durante esta sesion.");
+    } else if (!mensaje.empty()) {
+        consola_.escribirLinea(mensaje);
+    }
 }
 
 void SistemaConsola::cargarDiccionario() {
@@ -152,6 +189,7 @@ void SistemaConsola::registrarJugador() {
     }
     consola_.escribirLinea("Jugador registrado: " + perfil->getNombre() + " (" + perfil->getId() +
                            ")");
+    guardarJugadores();   // escritura atomica en datos/jugadores.txt
 }
 
 void SistemaConsola::listarJugadores() {
@@ -418,6 +456,7 @@ void SistemaConsola::finalizarPartida() {
         estadisticas_.registrarPartida(juegoActivo_->getTipo(), resultado,
                                        juegoActivo_->getJugadores());
         resultadoRegistrado_ = true;
+        guardarEstadisticas();   // escritura atomica en datos/estadisticas.txt
     }
     consola_.confirmar("Presione ENTER para volver al menu...");
     liberarJuegoActivo();

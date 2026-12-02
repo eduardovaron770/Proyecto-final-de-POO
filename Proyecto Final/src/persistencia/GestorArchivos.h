@@ -33,6 +33,16 @@ public:
     bool escribirAtomico(const std::string& nombre, const std::string& tipo, int version,
                          const std::vector<std::string>& cuerpo, std::string& error) const;
 
+    // Renombra "nombre" a nombre+sufijo (agregando un numero si ya existe) para conservar un
+    // archivo danado antes de sobrescribirlo. "destino" recibe el nuevo nombre (vacio si el
+    // archivo no existia). false si no se pudo apartar.
+    bool apartarArchivo(const std::string& nombre, const std::string& sufijo,
+                        std::string& destino) const;
+
+    // Utilidades de texto para los formatos de archivo.
+    static std::vector<std::string> dividir(const std::string& texto, char separador);
+    static bool aEntero(const std::string& texto, int& valor);   // hasta 9 digitos, signo opcional
+
     // FNV-1a de 32 bits sobre los bytes de "datos".
     static std::uint32_t checksum(const std::string& datos);
     static std::string aHexadecimal(std::uint32_t valor);   // 8 digitos en minusculas

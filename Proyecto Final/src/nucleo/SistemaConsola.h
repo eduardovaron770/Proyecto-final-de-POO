@@ -4,6 +4,8 @@
 #include <string>
 
 #include "../persistencia/GestorArchivos.h"
+#include "../persistencia/RepositorioEstadisticas.h"
+#include "../persistencia/RepositorioJugadores.h"
 #include "../scrabble/Diccionario.h"
 #include "Consola.h"
 #include "FabricaJuegos.h"
@@ -38,6 +40,8 @@ private:
     RegistroJugadores registro_;
     ServicioEstadisticas estadisticas_;
     Diccionario diccionario_;
+    RepositorioJugadores repoJugadores_;        // usa archivos_ (declarado antes)
+    RepositorioEstadisticas repoEstadisticas_;  // usa archivos_ (declarado antes)
     FabricaJuegos fabrica_;
 
     // Partida activa (composicion 0..1). PROPIETARIO: SistemaConsola. Sin setter publico.
@@ -46,6 +50,9 @@ private:
     std::string nombrePartidaActual_;
     bool resultadoRegistrado_;
 
+    void cargarDatosGuardados();     // jugadores y luego estadisticas (en ese orden)
+    void guardarJugadores();
+    void guardarEstadisticas();
     void cargarDiccionario();
     void menuPrincipal();
     void registrarJugador();

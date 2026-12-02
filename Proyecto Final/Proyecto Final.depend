@@ -1,0 +1,224 @@
+# depslib dependency file v1.0
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\main.cpp
+	"src/nucleo/SistemaConsola.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.h
+	<string>
+	"../persistencia/GestorArchivos.h"
+	"../persistencia/RepositorioEstadisticas.h"
+	"../persistencia/RepositorioJugadores.h"
+	"../scrabble/Diccionario.h"
+	"Consola.h"
+	"FabricaJuegos.h"
+	"RegistroJugadores.h"
+	"ServicioEstadisticas.h"
+	"Tipos.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.h
+	<cstdint>
+	<string>
+	<vector>
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.h
+	<string>
+	"GestorArchivos.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.h
+	<string>
+	"GestorArchivos.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.h
+	<cstddef>
+	<string>
+	<unordered_set>
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.h
+	<iosfwd>
+	<string>
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.h
+	<string>
+	"Tipos.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\tipos.h
+	<cstddef>
+	<string>
+	<vector>
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.h
+	<cstddef>
+	<map>
+	<string>
+	<vector>
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.h
+	<map>
+	<vector>
+	"Tipos.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.cpp
+	"CadenaDomino.h"
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.h
+	<cstddef>
+	<string>
+	<vector>
+	"../nucleo/Tipos.h"
+	"FichaDomino.h"
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.h
+	<string>
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.cpp
+	"Domino.h"
+	<chrono>
+	<random>
+	"../juegos/Jugador.h"
+	"../nucleo/Consola.h"
+	"../persistencia/GestorArchivos.h"
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.h
+	<cstddef>
+	<string>
+	<vector>
+	"../juegos/Juego.h"
+	"CadenaDomino.h"
+	"ManoDomino.h"
+	"ReservaDomino.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.h
+	<cstddef>
+	<string>
+	<vector>
+	"../nucleo/Tipos.h"
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.h
+	<cstddef>
+	<string>
+	<vector>
+	"FichaDomino.h"
+
+1796245839 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.h
+	<cstddef>
+	<deque>
+	<random>
+	"FichaDomino.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.h
+	<string>
+	"../nucleo/Tipos.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.cpp
+	"FichaDomino.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.cpp
+	"ManoDomino.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.cpp
+	"ReservaDomino.h"
+	<algorithm>
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.cpp
+	"Juego.h"
+	"../nucleo/Consola.h"
+	"Jugador.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.cpp
+	"Jugador.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.cpp
+	"JugadorBot.h"
+	"../domino/CadenaDomino.h"
+	"../domino/FichaDomino.h"
+	"../domino/ManoDomino.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.h
+	<string>
+	"Jugador.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.cpp
+	"JugadorHumano.h"
+	<sstream>
+	"../domino/FichaDomino.h"
+	"../domino/ManoDomino.h"
+	"../nucleo/Consola.h"
+	"../nucleo/Perfil.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.h
+	<string>
+	"Jugador.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.h
+	<map>
+	<string>
+	"Tipos.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.cpp
+	"Consola.h"
+	<cstdlib>
+	<iostream>
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.cpp
+	"FabricaJuegos.h"
+	"../domino/Domino.h"
+	"../scrabble/Scrabble.h"
+
+1796245840 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.h
+	<string>
+	<vector>
+	"../juegos/Juego.h"
+
+1796245839 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.cpp
+	"Perfil.h"
+	"RegistroJugadores.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.cpp
+	"RegistroJugadores.h"
+	"Perfil.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.cpp
+	"ServicioEstadisticas.h"
+	"../juegos/Jugador.h"
+	"Perfil.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.cpp
+	"SistemaConsola.h"
+	<exception>
+	<iostream>
+	<vector>
+	"../juegos/Juego.h"
+	"../juegos/Jugador.h"
+	"../juegos/JugadorBot.h"
+	"../juegos/JugadorHumano.h"
+	"Perfil.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.cpp
+	"GestorArchivos.h"
+	<cstdio>
+	<fstream>
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.cpp
+	"RepositorioEstadisticas.h"
+	<set>
+	<vector>
+	"../nucleo/Perfil.h"
+	"../nucleo/RegistroJugadores.h"
+	"../nucleo/ServicioEstadisticas.h"
+	"../nucleo/Tipos.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.cpp
+	"RepositorioJugadores.h"
+	<vector>
+	"../nucleo/Perfil.h"
+	"../nucleo/RegistroJugadores.h"
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.cpp
+	"Diccionario.h"
+	<fstream>
+
+1796245840 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.cpp
+	"Scrabble.h"
+	"../juegos/Jugador.h"
+	"../nucleo/Consola.h"
+	"Diccionario.h"
+

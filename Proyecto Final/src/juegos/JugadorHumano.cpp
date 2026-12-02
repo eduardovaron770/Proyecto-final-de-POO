@@ -2,6 +2,8 @@
 
 #include <sstream>
 
+#include "../domino/FichaDomino.h"
+#include "../domino/ManoDomino.h"
 #include "../nucleo/Consola.h"
 #include "../nucleo/Perfil.h"
 
@@ -140,16 +142,23 @@ OpcionDomino JugadorHumano::elegirJugadaDomino(const ContextoDomino& contexto, C
         return predeterminada;
     }
     const vector<OpcionDomino>& opciones = *contexto.opciones;
+
+    if (contexto.mano != nullptr) {
+        consola.escribirLinea("Su mano: " + contexto.mano->aTextoNumerado());
+    }
     consola.escribirLinea("Jugadas validas:");
     for (size_t i = 0; i < opciones.size(); ++i) {
-        consola.escribirLinea(to_string(i + 1) + ") ficha #" +
-                              to_string(opciones[i].indiceFicha + 1) + " en el extremo " +
+        string ficha = "ficha #" + to_string(opciones[i].indiceFicha + 1);
+        if (contexto.mano != nullptr && opciones[i].indiceFicha < contexto.mano->getTamano()) {
+            ficha += " " + contexto.mano->getFicha(opciones[i].indiceFicha).aTextoVisible();
+        }
+        consola.escribirLinea(to_string(i + 1) + ") " + ficha + " en el extremo " +
                               (opciones[i].extremo == Extremo::IZQUIERDO ? "izquierdo" : "derecho"));
     }
     bool ok = false;
     int seleccion = consola.leerEntero("Elija una jugada", 1, static_cast<int>(opciones.size()), ok);
     if (!ok) {
-        return opciones[0];
+        return opciones[0];   // entrada cerrada: Domino detecta el cierre y cancela el turno
     }
     return opciones[static_cast<size_t>(seleccion - 1)];
 }
