@@ -27,9 +27,7 @@ void Consola::pausar() {
     std::cout << "\nPresione ENTER para continuar...";
     std::string dummy;
     if (!std::getline(std::cin, dummy)) {
-        if (std::cin.eof()) {
-            std::exit(0);
-        }
+        if (std::cin.eof()) return;
         std::cin.clear();
     }
 }
@@ -89,8 +87,7 @@ int Consola::leerEnteroEnRango(const std::string& prompt, int minimo, int maximo
         std::string linea;
         if (!std::getline(std::cin, linea)) {
             if (std::cin.eof()) {
-                imprimirError("Fin de flujo de entrada detectado (EOF). Terminando ejecucion.");
-                std::exit(0);
+                throw EntradaFinalizada();
             }
             std::cin.clear();
             continue;
@@ -119,8 +116,7 @@ std::string Consola::leerCadenaNoVacia(const std::string& prompt) {
         std::string linea;
         if (!std::getline(std::cin, linea)) {
             if (std::cin.eof()) {
-                imprimirError("Fin de flujo de entrada detectado (EOF). Terminando ejecucion.");
-                std::exit(0);
+                throw EntradaFinalizada();
             }
             std::cin.clear();
             continue;
@@ -234,21 +230,11 @@ std::vector<std::string> Consola::dividir(const std::string& texto, char delimit
 }
 
 std::string Consola::obtenerFechaHoraActual() {
-    std::time_t ahora = std::time(nullptr);
+    const std::time_t ahora = std::time(nullptr);
     std::tm* tmLocal = std::localtime(&ahora);
-    if (tmLocal == nullptr) {
-        return "2026-01-01 00:00:00";
-    }
-
-    char buffer[32];
-    std::snprintf(buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d:%02d",
-                  tmLocal->tm_year + 1900,
-                  tmLocal->tm_mon + 1,
-                  tmLocal->tm_mday,
-                  tmLocal->tm_hour,
-                  tmLocal->tm_min,
-                  tmLocal->tm_sec);
+    if (tmLocal == nullptr) return "fecha-no-disponible";
+    char buffer[64] = {0};
+    if (std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", tmLocal) == 0)
+        return "fecha-no-disponible";
     return std::string(buffer);
 }
-
-

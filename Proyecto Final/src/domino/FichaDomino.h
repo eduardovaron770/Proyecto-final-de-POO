@@ -29,5 +29,3 @@ public:
 };
 
 #endif // FICHA_DOMINO_H
-
-

@@ -149,5 +149,3 @@ bool CadenaDomino::deserializar(const std::string& texto) {
     }
     return true;
 }
-
-

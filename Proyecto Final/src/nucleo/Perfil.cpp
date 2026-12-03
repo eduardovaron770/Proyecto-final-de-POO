@@ -58,5 +58,3 @@ bool Perfil::deserializar(const std::string& linea, Perfil& salida) {
     }
     return false;
 }
-
-

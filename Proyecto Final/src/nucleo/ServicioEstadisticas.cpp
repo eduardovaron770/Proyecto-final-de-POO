@@ -152,5 +152,3 @@ std::vector<EstadisticaJugador> ServicioEstadisticas::obtenerRankingScrabble() c
 const std::vector<EstadisticaJugador>& ServicioEstadisticas::obtenerTodos() const {
     return registros;
 }
-
-

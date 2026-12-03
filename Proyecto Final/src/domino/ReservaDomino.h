@@ -26,5 +26,3 @@ public:
 };
 
 #endif // RESERVA_DOMINO_H
-
-

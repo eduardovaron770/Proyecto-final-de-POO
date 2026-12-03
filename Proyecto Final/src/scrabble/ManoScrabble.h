@@ -36,5 +36,3 @@ public:
 };
 
 #endif // MANO_SCRABBLE_H
-
-

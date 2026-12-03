@@ -10,6 +10,7 @@ class Scrabble;
 class Jugador {
 protected:
     std::string alias;
+    std::string nombreVisible;
     TipoJugador tipo;
     int puntaje;
 
@@ -18,6 +19,7 @@ public:
     virtual ~Jugador();
 
     const std::string& getAlias() const;
+    const std::string& getNombreVisible() const;
     TipoJugador getTipo() const;
     int getPuntaje() const;
 
@@ -30,5 +32,3 @@ public:
 };
 
 #endif // JUGADOR_H
-
-

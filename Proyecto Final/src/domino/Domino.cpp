@@ -35,7 +35,7 @@ void Domino::determinarJugadorInicial() {
         fichaAperturaObligatoria = FichaDomino(mejorDoble, mejorDoble);
         tieneFichaAperturaObligatoria = true;
         std::ostringstream oss;
-        oss << "Inicia " << jugadores[static_cast<size_t>(mejorJugador)]->getAlias()
+        oss << "Inicia " << jugadores[static_cast<size_t>(mejorJugador)]->getNombreVisible()
             << " y DEBE colocar el doble " << fichaAperturaObligatoria.aTexto() << ".";
         ultimoEvento = oss.str();
         return;
@@ -67,7 +67,7 @@ void Domino::determinarJugadorInicial() {
 
     std::ostringstream oss;
     oss << "Nadie recibio dobles. Inicia "
-        << jugadores[static_cast<size_t>(mejorJugador)]->getAlias()
+        << jugadores[static_cast<size_t>(mejorJugador)]->getNombreVisible()
         << " y DEBE colocar " << fichaAperturaObligatoria.aTexto()
         << " (suma " << mayorSuma << ", mayor valor individual " << mayorIndividual << ").";
     ultimoEvento = oss.str();
@@ -128,7 +128,7 @@ void Domino::mostrarEstado() const {
         bool esActual = (static_cast<int>(i) == indiceTurnoActual &&
                          estado == EstadoPartida::EN_CURSO);
         std::cout << (esActual ? " -> " : "    ")
-                  << std::left << std::setw(18) << jugadores[i]->getAlias()
+                  << std::left << std::setw(18) << jugadores[i]->getNombreVisible()
                   << (jugadores[i]->esBot() ? "[BOT]    " : "[HUMANO] ")
                   << "Fichas en mano: " << manos[i].cantidad();
         if (estado == EstadoPartida::FINALIZADA) {
@@ -172,7 +172,7 @@ bool Domino::aplicarJugada(int indiceJugador, size_t indiceFicha, char lado) {
         mano.extraerFicha(indiceFicha, extraida);
         tieneFichaAperturaObligatoria = false;
         pasesConsecutivos = 0;
-        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                        " abrio la mesa con " + extraida.aTexto() + ".";
         return true;
     }
@@ -185,7 +185,7 @@ bool Domino::aplicarJugada(int indiceJugador, size_t indiceFicha, char lado) {
         mano.extraerFicha(indiceFicha, extraida);
         mesa.colocarIzquierda(extraida);
         pasesConsecutivos = 0;
-        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                        " coloco " + extraida.aTexto() + " por la IZQUIERDA.";
         return true;
     }
@@ -198,7 +198,7 @@ bool Domino::aplicarJugada(int indiceJugador, size_t indiceFicha, char lado) {
         mano.extraerFicha(indiceFicha, extraida);
         mesa.colocarDerecha(extraida);
         pasesConsecutivos = 0;
-        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                        " coloco " + extraida.aTexto() + " por la DERECHA.";
         return true;
     }
@@ -208,8 +208,28 @@ bool Domino::aplicarJugada(int indiceJugador, size_t indiceFicha, char lado) {
 
 int Domino::procesarTurnoHumano(int indiceJugador) {
     ManoDomino& mano = manos[static_cast<size_t>(indiceJugador)];
-    std::cout << "\nTurno de " << jugadores[static_cast<size_t>(indiceJugador)]->getAlias() << "\n";
+    std::cout << "\nTurno de " << jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() << "\n";
     std::cout << "Tu mano: " << mano.aTextoNumerado() << "\n";
+    std::vector<size_t> jugables = mano.obtenerIndicesJugables(
+        mesa.extremoIzquierdo(), mesa.extremoDerecho(), mesa.estaVacia());
+    std::cout << "JUGADAS VALIDAS DISPONIBLES:\n";
+    if (jugables.empty()) {
+        std::cout << "  No tienes fichas jugables. "
+                  << (reserva.estaVacia() ? "La reserva esta vacia: puedes pasar." : "Debes robar de la reserva.") << "\n";
+    } else {
+        for (size_t k = 0; k < jugables.size(); ++k) {
+            const FichaDomino& ficha = mano.obtenerFicha(jugables[k]);
+            if (mesa.estaVacia() && tieneFichaAperturaObligatoria && !(ficha == fichaAperturaObligatoria)) continue;
+            bool izq = mesa.estaVacia() ? true : mesa.puedeColocarIzquierda(ficha);
+            bool der = mesa.estaVacia() ? true : mesa.puedeColocarDerecha(ficha);
+            std::cout << "  Ficha " << (jugables[k] + 1) << " " << ficha.aTexto() << ": ";
+            if (mesa.estaVacia()) std::cout << "apertura obligatoria";
+            else if (izq && der) std::cout << "izquierda y derecha";
+            else if (izq) std::cout << "izquierda";
+            else if (der) std::cout << "derecha";
+            std::cout << "\n";
+        }
+    }
     if (mesa.estaVacia() && tieneFichaAperturaObligatoria) {
         std::cout << "[REGLA DE APERTURA] Debe iniciar colocando obligatoriamente la ficha "
                   << fichaAperturaObligatoria.aTexto() << ".\n";
@@ -249,12 +269,12 @@ int Domino::procesarTurnoHumano(int indiceJugador) {
                 mano.agregarFicha(robada);
                 Consola::imprimirMensaje("Robaste la ficha: " + robada.aTexto());
                 std::cout << "Tu mano actualizada: " << mano.aTextoNumerado() << "\n";
-                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                                " robo una ficha de la reserva.";
                 continue;
             } else {
                 pasesConsecutivos += 1;
-                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                                " paso su turno (sin jugadas ni reserva).";
                 Consola::imprimirMensaje("Has pasado tu turno.");
                 return 1;
@@ -333,7 +353,7 @@ int Domino::procesarTurnoHumano(int indiceJugador) {
 
 int Domino::procesarTurnoBot(int indiceJugador) {
     ManoDomino& mano = manos[static_cast<size_t>(indiceJugador)];
-    const std::string& aliasBot = jugadores[static_cast<size_t>(indiceJugador)]->getAlias();
+    const std::string& aliasBot = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible();
 
     std::cout << "\nTurno de " << aliasBot << " [BOT]...\n";
 
@@ -461,7 +481,7 @@ void Domino::finalizarPartidaPorDomino(int indiceGanador) {
     }
 
     std::ostringstream oss;
-    oss << jugadores[static_cast<size_t>(indiceGanador)]->getAlias()
+    oss << jugadores[static_cast<size_t>(indiceGanador)]->getNombreVisible()
         << " agoto todas sus fichas (Domino) y suma " << puntosGanados << " puntos.";
     motivoFinalizacion = oss.str();
     estado = EstadoPartida::FINALIZADA;
@@ -497,7 +517,7 @@ void Domino::finalizarPartidaPorBloqueo() {
             if (manos[j].puntosTotales() == menorPuntos) {
                 jugadoresEmpatados[j] = true;
                 if (!primero) listaEmpatados << ", ";
-                listaEmpatados << jugadores[j]->getAlias();
+                listaEmpatados << jugadores[j]->getNombreVisible();
                 primero = false;
             }
         }
@@ -522,7 +542,7 @@ void Domino::finalizarPartidaPorBloqueo() {
         }
         std::ostringstream oss;
         oss << "Juego cerrado por bloqueo. Gana "
-            << jugadores[static_cast<size_t>(indiceMenor)]->getAlias()
+            << jugadores[static_cast<size_t>(indiceMenor)]->getNombreVisible()
             << " con " << menorPuntos << " pts en mano (suma "
             << puntosGanados << " pts).";
         motivoFinalizacion = oss.str();
@@ -748,7 +768,9 @@ bool Domino::deserializar(const std::vector<std::string>& lineas,
     ultimoEvento = "Partida reanudada desde archivo guardado.";
 
     if (!verificarConjuntoCompleto28Fichas()) {
-        limpiarJugadores();
+        // La deserializacion fallida no transfiere la propiedad de participantes
+        // al repositorio: solo se descartan las referencias, no los objetos.
+        jugadores.clear();
         mesa.limpiar();
         reserva.limpiar();
         manos.clear();
@@ -765,5 +787,3 @@ bool Domino::deserializar(const std::vector<std::string>& lineas,
 
     return true;
 }
-
-

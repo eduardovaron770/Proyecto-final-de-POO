@@ -1,12 +1,16 @@
 #include "Jugador.h"
 
 Jugador::Jugador(const std::string& alias, TipoJugador tipo)
-    : alias(alias), tipo(tipo), puntaje(0) {}
+    : alias(alias), nombreVisible(alias), tipo(tipo), puntaje(0) {}
 
 Jugador::~Jugador() {}
 
 const std::string& Jugador::getAlias() const {
     return alias;
+}
+
+const std::string& Jugador::getNombreVisible() const {
+    return nombreVisible;
 }
 
 TipoJugador Jugador::getTipo() const {
@@ -24,5 +28,3 @@ void Jugador::setPuntaje(int nuevoPuntaje) {
 void Jugador::sumarPuntaje(int delta) {
     puntaje += delta;
 }
-
-

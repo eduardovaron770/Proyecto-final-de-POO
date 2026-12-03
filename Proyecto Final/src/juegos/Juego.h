@@ -44,5 +44,3 @@ public:
 };
 
 #endif // JUEGO_H
-
-

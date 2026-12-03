@@ -78,5 +78,3 @@ bool FichaScrabble::deserializar(const std::string& texto, FichaScrabble& salida
     salida = candidata;
     return true;
 }
-
-

@@ -70,10 +70,12 @@ void SistemaConsola::iniciar() {
     inicializarSistema();
     ejecutando = true;
 
-    while (ejecutando) {
-        mostrarMenuPrincipal();
+    try {
+        while (ejecutando) mostrarMenuPrincipal();
+    } catch (const EntradaFinalizada&) {
+        ejecutando = false;
+        Consola::imprimirMensaje("\nEntrada finalizada. Cerrando la consola de forma segura.");
     }
-
     Consola::imprimirMensaje("\nGracias por jugar. Hasta pronto.");
 }
 
@@ -259,8 +261,7 @@ const Perfil* SistemaConsola::seleccionarPerfilDisponible(
 
     std::cout << "\nPerfiles disponibles:\n";
     for (size_t i = 0; i < disponibles.size(); ++i) {
-        std::cout << "  " << (i + 1) << ". " << disponibles[i]->getAlias()
-                  << " - " << disponibles[i]->getNombre() << "\n";
+        std::cout << "  " << (i + 1) << ". " << disponibles[i]->getNombre() << "\n";
     }
 
     int sel = Consola::leerEnteroEnRango(
@@ -319,10 +320,19 @@ std::vector<Jugador*> SistemaConsola::configurarParticipantes(TipoJuego tipo) {
     }
 
     int numBots = totalJugadores - numHumanos;
+    int candidatoBot = 1;
     for (int i = 0; i < numBots; ++i) {
-        std::ostringstream oss;
-        oss << "Bot_" << (i + 1);
-        participantes.push_back(new JugadorBot(oss.str()));
+        std::string aliasBot;
+        bool colision = true;
+        while (colision) {
+            std::ostringstream oss;
+            oss << "Bot_" << candidatoBot++;
+            aliasBot = oss.str();
+            colision = registroJugadores.existeAlias(aliasBot);
+            for (size_t k = 0; k < aliasElegidos.size(); ++k)
+                if (Consola::aMayusculas(aliasElegidos[k]) == Consola::aMayusculas(aliasBot)) colision = true;
+        }
+        participantes.push_back(new JugadorBot(aliasBot));
     }
 
     return participantes;
@@ -348,7 +358,8 @@ void SistemaConsola::iniciarNuevaPartida(TipoJuego tipo) {
 
     if (!partidaActual->iniciarNuevaPartida(participantes)) {
         Consola::imprimirError("Error al inicializar la partida.");
-        liberarParticipantes(participantes);
+        // Si el motor ya incorporo los punteros, el juego es su propietario.
+        if (partidaActual->getJugadores().empty()) liberarParticipantes(participantes);
         liberarPartidaActual();
         Consola::pausar();
         return;
@@ -374,7 +385,7 @@ void SistemaConsola::ejecutarBuclePartida() {
         Consola::limpiarPantalla();
         if (!jugadorTurno->esBot()) {
             Consola::imprimirTitulo("CONFIRMACION DE CAMBIO DE TURNO");
-            std::cout << "Siguiente turno: " << jugadorTurno->getAlias() << "\n";
+            std::cout << "Siguiente turno: " << jugadorTurno->getNombreVisible() << "\n";
             std::cout << "Asegurese de que los demas participantes no miren su mano.\n";
             Consola::pausar();
             Consola::limpiarPantalla();
@@ -426,15 +437,24 @@ void SistemaConsola::ejecutarBuclePartida() {
                 etiqueta = "[EMPATE]  ";
             }
 
+            const Perfil* perfilResultado = registroJugadores.obtenerPerfil(r.alias);
+            std::string nombreResultado = r.alias;
+            if (r.tipo == TipoJugador::HUMANO && perfilResultado != nullptr) {
+                nombreResultado = perfilResultado->getNombre();
+            } else if (r.tipo == TipoJugador::BOT) {
+                nombreResultado = (r.alias.size() > 4 && r.alias.compare(0, 4, "Bot_") == 0)
+                                      ? "Oponente automatico " + r.alias.substr(4)
+                                      : "Oponente automatico";
+            }
             if (resultado.tipoJuego == TipoJuego::SCRABBLE) {
                 std::cout << etiqueta
-                          << std::left << std::setw(16) << r.alias
+                          << std::left << std::setw(28) << nombreResultado
                           << "Obtenidos: " << std::setw(5) << r.puntosObtenidos
                           << "Descuento: -" << std::setw(4) << r.puntosDescontados
                           << "Final: " << r.puntaje << "\n";
             } else {
                 std::cout << etiqueta
-                          << std::left << std::setw(18) << r.alias
+                          << std::left << std::setw(28) << nombreResultado
                           << "Puntaje: " << r.puntaje << "\n";
             }
         }
@@ -470,12 +490,22 @@ void SistemaConsola::mostrarRanurasGuardadas() const {
                                           ? "Domino"
                                           : "Scrabble 10x10";
             std::cout << "\"" << info.nombrePartida << "\" (" << nombreJuego << ")\n";
+            std::string turnoVisible = info.turnoPendiente;
+            const Perfil* perfilTurno = registroJugadores.obtenerPerfil(info.turnoPendiente);
+            if (perfilTurno != nullptr) turnoVisible = perfilTurno->getNombre();
+            else if (info.turnoPendiente.find("Bot_") == 0) turnoVisible = "Oponente automatico " + info.turnoPendiente.substr(4);
             std::cout << "          Fecha: " << info.fechaGuardado
-                      << " | Turno pendiente: " << info.turnoPendiente << "\n";
+                      << " | Turno pendiente: " << turnoVisible << "\n";
             std::cout << "          Jugadores (" << info.numeroJugadores << "): ";
             for (size_t j = 0; j < info.participantes.size(); ++j) {
                 if (j > 0) std::cout << ", ";
-                std::cout << info.participantes[j];
+                const std::string& participante = info.participantes[j];
+                size_t marca = participante.find(" (");
+                std::string alias = marca == std::string::npos ? participante : participante.substr(0, marca);
+                const Perfil* perfil = registroJugadores.obtenerPerfil(alias);
+                if (perfil != nullptr) std::cout << perfil->getNombre();
+                else if (alias.find("Bot_") == 0) std::cout << "Oponente automatico " << alias.substr(4);
+                else std::cout << alias;
             }
             std::cout << "\n";
         }
@@ -620,7 +650,7 @@ void SistemaConsola::mostrarEstadisticasYRankings() const {
         std::cout << "Sin registros disponibles.\n";
     } else {
         std::cout << std::left << std::setw(5) << "Pos"
-                  << std::setw(16) << "Alias"
+                  << std::setw(26) << "Jugador"
                   << std::setw(9) << "Jugadas"
                   << std::setw(9) << "Ganadas"
                   << std::setw(10) << "Empates"
@@ -630,7 +660,7 @@ void SistemaConsola::mostrarEstadisticasYRankings() const {
         for (size_t i = 0; i < rankDomino.size(); ++i) {
             const EstadisticaJugador& e = rankDomino[i];
             std::cout << std::left << std::setw(5) << (i + 1)
-                      << std::setw(16) << e.alias
+                      << std::setw(26) << (registroJugadores.obtenerPerfil(e.alias) ? registroJugadores.obtenerPerfil(e.alias)->getNombre() : e.alias)
                       << std::setw(9) << e.partidasJugadasDomino
                       << std::setw(9) << e.partidasGanadasDomino
                       << std::setw(10) << e.partidasEmpatadasDomino
@@ -645,7 +675,7 @@ void SistemaConsola::mostrarEstadisticasYRankings() const {
         std::cout << "Sin registros disponibles.\n";
     } else {
         std::cout << std::left << std::setw(5) << "Pos"
-                  << std::setw(16) << "Alias"
+                  << std::setw(26) << "Jugador"
                   << std::setw(9) << "Jugadas"
                   << std::setw(9) << "Ganadas"
                   << std::setw(10) << "Empates"
@@ -655,7 +685,7 @@ void SistemaConsola::mostrarEstadisticasYRankings() const {
         for (size_t i = 0; i < rankScrabble.size(); ++i) {
             const EstadisticaJugador& e = rankScrabble[i];
             std::cout << std::left << std::setw(5) << (i + 1)
-                      << std::setw(16) << e.alias
+                      << std::setw(26) << (registroJugadores.obtenerPerfil(e.alias) ? registroJugadores.obtenerPerfil(e.alias)->getNombre() : e.alias)
                       << std::setw(9) << e.partidasJugadasScrabble
                       << std::setw(9) << e.partidasGanadasScrabble
                       << std::setw(10) << e.partidasEmpatadasScrabble
@@ -666,5 +696,3 @@ void SistemaConsola::mostrarEstadisticasYRankings() const {
 
     Consola::pausar();
 }
-
-

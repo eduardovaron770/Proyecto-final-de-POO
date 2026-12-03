@@ -25,5 +25,3 @@ public:
 };
 
 #endif // REGISTRO_JUGADORES_H
-
-

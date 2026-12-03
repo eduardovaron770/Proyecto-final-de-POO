@@ -19,7 +19,6 @@ bool RepositorioJugadores::guardar(const RegistroJugadores& registro) const {
 
 bool RepositorioJugadores::cargar(RegistroJugadores& registro,
                                   std::string& mensajeAdvertencia) const {
-    registro.limpiar();
     mensajeAdvertencia.clear();
 
     if (!GestorArchivos::existeArchivo(rutaArchivo) &&
@@ -52,6 +51,7 @@ bool RepositorioJugadores::cargar(RegistroJugadores& registro,
         return false;
     }
 
+    RegistroJugadores temporal;
     int leidosValidos = 0;
     for (size_t i = 1; i < lineas.size(); ++i) {
         if (Consola::recortarEspacios(lineas[i]).empty()) {
@@ -59,19 +59,20 @@ bool RepositorioJugadores::cargar(RegistroJugadores& registro,
         }
         Perfil p;
         if (!Perfil::deserializar(lineas[i], p)) {
-            mensajeAdvertencia = "Registro de perfil corrupto ignorado durante la carga.";
-            continue;
+            mensajeAdvertencia = "Carga cancelada: registro de perfil malformado en la linea " + std::to_string(i + 1) + ".";
+            return false;
         }
-        if (registro.agregarPerfilCargado(p)) {
-            leidosValidos += 1;
+        if (!temporal.agregarPerfilCargado(p)) {
+            mensajeAdvertencia = "Carga cancelada: identificador de perfil duplicado.";
+            return false;
         }
+        leidosValidos += 1;
     }
 
     if (leidosValidos != cantidadEsperada) {
-        mensajeAdvertencia = "Advertencia: el numero de perfiles leidos no coincide con la cabecera.";
+        mensajeAdvertencia = "Carga cancelada: el numero de perfiles no coincide con la cabecera.";
+        return false;
     }
-
+    registro = temporal;
     return true;
 }
-
-

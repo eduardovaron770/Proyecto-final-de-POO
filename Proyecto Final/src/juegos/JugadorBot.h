@@ -15,5 +15,3 @@ public:
 };
 
 #endif // JUGADOR_BOT_H
-
-

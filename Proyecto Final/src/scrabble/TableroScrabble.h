@@ -58,6 +58,7 @@ public:
     char obtenerLetra(int fila, int col) const;
     TipoBonoCasilla obtenerBono(int fila, int col) const;
     bool esTopologicamenteValido() const;
+    bool validarPalabras(const Diccionario& diccionario) const;
 
     ResultadoEvaluacionJugada evaluarJugada(const JugadaScrabble& jugada,
                                            const Diccionario& diccionario) const;
@@ -69,5 +70,3 @@ public:
 };
 
 #endif // TABLERO_SCRABBLE_H
-
-

@@ -54,4 +54,6 @@ bool Diccionario::estaVacio() const {
     return palabras.empty();
 }
 
-
+std::vector<std::string> Diccionario::obtenerPalabras() const {
+    return std::vector<std::string>(palabras.begin(), palabras.end());
+}

@@ -70,10 +70,20 @@
 		<Unit filename="src/persistencia/RepositorioEstadisticas.h" />
 		<Unit filename="src/persistencia/RepositorioJugadores.cpp" />
 		<Unit filename="src/persistencia/RepositorioJugadores.h" />
+		<Unit filename="src/persistencia/RepositorioPartidas.cpp" />
+		<Unit filename="src/persistencia/RepositorioPartidas.h" />
+		<Unit filename="src/scrabble/BolsaScrabble.cpp" />
+		<Unit filename="src/scrabble/BolsaScrabble.h" />
 		<Unit filename="src/scrabble/Diccionario.cpp" />
 		<Unit filename="src/scrabble/Diccionario.h" />
+		<Unit filename="src/scrabble/FichaScrabble.cpp" />
+		<Unit filename="src/scrabble/FichaScrabble.h" />
+		<Unit filename="src/scrabble/ManoScrabble.cpp" />
+		<Unit filename="src/scrabble/ManoScrabble.h" />
 		<Unit filename="src/scrabble/Scrabble.cpp" />
 		<Unit filename="src/scrabble/Scrabble.h" />
+		<Unit filename="src/scrabble/TableroScrabble.cpp" />
+		<Unit filename="src/scrabble/TableroScrabble.h" />
 		<Extensions>
 			<lib_finder disable_auto="1" />
 		</Extensions>

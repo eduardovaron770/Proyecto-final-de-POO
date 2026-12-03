@@ -2,7 +2,7 @@
 1796313324 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\main.cpp
 	"src/nucleo/SistemaConsola.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.h
 	"Tipos.h"
 	"RegistroJugadores.h"
 	"ServicioEstadisticas.h"
@@ -14,66 +14,68 @@
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.h
 	<string>
 	<vector>
 	<cstdint>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.h
 	"../nucleo/ServicioEstadisticas.h"
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.h
 	"../nucleo/RegistroJugadores.h"
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.h
 	<string>
 	<unordered_set>
-
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.h
-	<string>
 	<vector>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.h
+	<string>
+	<vector>
+	<stdexcept>
+
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.h
 	"Tipos.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\tipos.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\tipos.h
 	<string>
 	<vector>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.h
 	"Perfil.h"
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.h
 	"Tipos.h"
 	<vector>
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.cpp
+1796323143 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.cpp
 	"CadenaDomino.h"
 	"../nucleo/Consola.h"
 	<sstream>
 	<vector>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.h
+1796323143 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\cadenadomino.h
 	"FichaDomino.h"
 	<deque>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.h
+1796323143 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.h
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.cpp
+1796323143 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.cpp
 	"Domino.h"
 	"../nucleo/Consola.h"
 	<iostream>
 	<sstream>
 	<iomanip>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.h
+1796323143 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\domino.h
 	"../juegos/Juego.h"
 	"CadenaDomino.h"
 	"ReservaDomino.h"
@@ -81,37 +83,37 @@
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.h
 	"../nucleo/Tipos.h"
 	"Jugador.h"
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.h
+1796323143 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.h
 	"FichaDomino.h"
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.h
 	"FichaDomino.h"
 	<vector>
 	<string>
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.h
 	"../nucleo/Tipos.h"
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.cpp
+1796323143 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\fichadomino.cpp
 	"FichaDomino.h"
 	"../nucleo/Consola.h"
 	<sstream>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.cpp
+1796323143 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\manodomino.cpp
 	"ManoDomino.h"
 	"../nucleo/Consola.h"
 	<sstream>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.cpp
+1796323143 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\domino\reservadomino.cpp
 	"ReservaDomino.h"
 	"../nucleo/Consola.h"
 	<algorithm>
@@ -119,34 +121,34 @@
 	<chrono>
 	<sstream>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\juego.cpp
 	"Juego.h"
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugador.cpp
 	"Jugador.h"
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.cpp
 	"JugadorBot.h"
 	"../domino/Domino.h"
 	"../scrabble/Scrabble.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorbot.h
 	"Jugador.h"
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.cpp
 	"JugadorHumano.h"
 	"../domino/Domino.h"
 	"../scrabble/Scrabble.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\juegos\jugadorhumano.h
 	"Jugador.h"
 	"../nucleo/Perfil.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.h
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\consola.cpp
 	"Consola.h"
 	<iostream>
 	<limits>
@@ -156,14 +158,14 @@
 	<cstdio>
 	<cstdlib>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\fabricajuegos.cpp
 	"FabricaJuegos.h"
 	"../juegos/Juego.h"
 	"../domino/Domino.h"
 	"../scrabble/Scrabble.h"
 	"../scrabble/Diccionario.h"
 
-1796313318 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.h
 	"../juegos/Juego.h"
 	"TableroScrabble.h"
 	"BolsaScrabble.h"
@@ -172,21 +174,21 @@
 	<vector>
 	<string>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\perfil.cpp
 	"Perfil.h"
 	"Consola.h"
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\registrojugadores.cpp
 	"RegistroJugadores.h"
 	"Consola.h"
 	<cctype>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\servicioestadisticas.cpp
 	"ServicioEstadisticas.h"
 	"Consola.h"
 	<algorithm>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\nucleo\sistemaconsola.cpp
 	"SistemaConsola.h"
 	"Consola.h"
 	"FabricaJuegos.h"
@@ -196,7 +198,7 @@
 	<iomanip>
 	<sstream>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\gestorarchivos.cpp
 	"GestorArchivos.h"
 	"../nucleo/Consola.h"
 	<fstream>
@@ -205,27 +207,27 @@
 	<cstdio>
 	<cctype>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositorioestadisticas.cpp
 	"RepositorioEstadisticas.h"
 	"GestorArchivos.h"
 	"../nucleo/Consola.h"
 	<sstream>
 	<vector>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriojugadores.cpp
 	"RepositorioJugadores.h"
 	"GestorArchivos.h"
 	"../nucleo/Consola.h"
 	<sstream>
 	<vector>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\diccionario.cpp
 	"Diccionario.h"
 	"../nucleo/Consola.h"
 	<fstream>
 	<cctype>
 
-1796313318 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\scrabble.cpp
 	"Scrabble.h"
 	"../nucleo/Consola.h"
 	<iostream>
@@ -234,8 +236,9 @@
 	<algorithm>
 	<random>
 	<chrono>
+	<set>
 
-1796313315 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriopartidas.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriopartidas.h
 	"../nucleo/Tipos.h"
 	"../nucleo/RegistroJugadores.h"
 	"../juegos/Juego.h"
@@ -243,27 +246,27 @@
 	<string>
 	<vector>
 
-1796313314 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\tableroscrabble.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\tableroscrabble.h
 	"FichaScrabble.h"
 	"Diccionario.h"
 	<string>
 	<vector>
 
-1796313314 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\fichascrabble.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\fichascrabble.h
 	<string>
 
-1796313315 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\bolsascrabble.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\bolsascrabble.h
 	"FichaScrabble.h"
 	<vector>
 	<string>
 
-1796313314 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\manoscrabble.h
+1796323144 c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\manoscrabble.h
 	"FichaScrabble.h"
 	"BolsaScrabble.h"
 	<vector>
 	<string>
 
-1796313315 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriopartidas.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\persistencia\repositoriopartidas.cpp
 	"RepositorioPartidas.h"
 	"GestorArchivos.h"
 	"../nucleo/Consola.h"
@@ -272,7 +275,7 @@
 	"../juegos/JugadorBot.h"
 	<sstream>
 
-1796313314 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\bolsascrabble.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\bolsascrabble.cpp
 	"BolsaScrabble.h"
 	"../nucleo/Consola.h"
 	<algorithm>
@@ -280,19 +283,19 @@
 	<chrono>
 	<sstream>
 
-1796313314 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\fichascrabble.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\fichascrabble.cpp
 	"FichaScrabble.h"
 	"../nucleo/Consola.h"
 	<cctype>
 	<sstream>
 
-1796313314 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\manoscrabble.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\manoscrabble.cpp
 	"ManoScrabble.h"
 	"../nucleo/Consola.h"
 	<sstream>
 	<cctype>
 
-1796313314 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\tableroscrabble.cpp
+1796323144 source:c:\users\evaro\documents\github\proyecto-final-de-poo\proyecto final\src\scrabble\tableroscrabble.cpp
 	"TableroScrabble.h"
 	"../nucleo/Consola.h"
 	<iostream>

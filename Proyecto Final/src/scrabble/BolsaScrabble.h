@@ -29,5 +29,3 @@ public:
 };
 
 #endif // BOLSA_SCRABBLE_H
-
-

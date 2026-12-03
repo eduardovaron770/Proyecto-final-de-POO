@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <random>
 #include <chrono>
+#include <set>
 
 Scrabble::Scrabble(const Diccionario* diccionarioCompartido)
     : Juego(TipoJuego::SCRABBLE),
@@ -58,7 +59,7 @@ bool Scrabble::iniciarNuevaPartida(const std::vector<Jugador*>& participantes) {
     indiceGanador = -1;
     estado = EstadoPartida::EN_CURSO;
     ultimoEvento = "Inicia aleatoriamente " +
-                   jugadores[static_cast<size_t>(indiceTurnoActual)]->getAlias() +
+                   jugadores[static_cast<size_t>(indiceTurnoActual)]->getNombreVisible() +
                    ". La primera palabra debe pasar por el centro (5,5).";
     return true;
 }
@@ -77,7 +78,7 @@ void Scrabble::mostrarEstado() const {
         bool esActual = (static_cast<int>(i) == indiceTurnoActual &&
                          estado == EstadoPartida::EN_CURSO);
         std::cout << (esActual ? " -> " : "    ")
-                  << std::left << std::setw(18) << jugadores[i]->getAlias()
+                  << std::left << std::setw(18) << jugadores[i]->getNombreVisible()
                   << (jugadores[i]->esBot() ? "[BOT]    " : "[HUMANO] ")
                   << "Puntaje: " << std::setw(6) << jugadores[i]->getPuntaje()
                   << "Fichas en atril: " << manos[i].cantidad() << "\n";
@@ -112,7 +113,7 @@ bool Scrabble::intentarColocarPalabra(int indiceJugador,
     pasesConsecutivos = 0;
 
     std::ostringstream oss;
-    oss << jugadores[static_cast<size_t>(indiceJugador)]->getAlias()
+    oss << jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible()
         << " formo ";
     for (size_t i = 0; i < eval.palabrasFormadas.size(); ++i) {
         if (i > 0) oss << ", ";
@@ -125,17 +126,19 @@ bool Scrabble::intentarColocarPalabra(int indiceJugador,
 
 int Scrabble::procesarTurnoHumano(int indiceJugador) {
     ManoScrabble& mano = manos[static_cast<size_t>(indiceJugador)];
-    std::cout << "\nTurno de " << jugadores[static_cast<size_t>(indiceJugador)]->getAlias() << "\n";
+    std::cout << "\nTurno de " << jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() << "\n";
     std::cout << "Tu atril: " << mano.aTextoNumerado() << "\n";
 
     while (true) {
-        // Seccion 4.2: Solo se permite colocar letras o pasar (no cambiar fichas)
+        // Las sugerencias son una ayuda opcional; no se muestran automaticamente.
+        // Las acciones del juego siguen siendo colocar una palabra o pasar.
         std::cout << "\nOpciones:\n";
         std::cout << "  1. Colocar palabra en el tablero\n";
         std::cout << "  2. Pasar turno\n";
+        std::cout << "  3. Consultar sugerencias de jugadas (opcional)\n";
         std::cout << "  0. Pausar / Guardar / Salir de la partida\n";
 
-        int opcion = Consola::leerEnteroEnRango("Seleccione una opcion: ", 0, 2);
+        int opcion = Consola::leerEnteroEnRango("Seleccione una opcion: ", 0, 3);
 
         if (opcion == 0) {
             return 0;
@@ -143,10 +146,15 @@ int Scrabble::procesarTurnoHumano(int indiceJugador) {
 
         if (opcion == 2) {
             pasesConsecutivos += 1;
-            ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+            ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible() +
                            " paso su turno.";
             Consola::imprimirMensaje(ultimoEvento);
             return 1;
+        }
+
+        if (opcion == 3) {
+            mostrarJugadasValidas(indiceJugador);
+            continue;
         }
 
         if (opcion == 1) {
@@ -182,94 +190,61 @@ int Scrabble::procesarTurnoHumano(int indiceJugador) {
 
 void Scrabble::generarJugadasBot(int indiceJugador, std::vector<JugadaScrabble>& candidatas) const {
     candidatas.clear();
+    if (diccionario == nullptr || indiceJugador < 0 ||
+        indiceJugador >= static_cast<int>(manos.size())) return;
+
     const ManoScrabble& mano = manos[static_cast<size_t>(indiceJugador)];
-    const std::vector<FichaScrabble>& fichas = mano.obtenerTodas();
-    if (fichas.empty()) {
-        return;
-    }
-
-    static const char* VOCABULARIO_SEMILLA[] = {
-        "LA", "EL", "EN", "DE", "NO", "SI", "SOL", "MAR", "LUZ", "PAN",
-        "SAL", "DOS", "UNO", "RED", "RIO", "SUR", "VOZ", "PAZ", "DIA", "LEY",
-        "CASA", "MESA", "LUNA", "VIDA", "AGUA", "AIRE", "ARTE", "ALTO", "AMOR",
-        "DATO", "IDEA", "JUEGO", "LETRA", "PUNTO", "VALOR", "NIVEL", "ORDEN",
-        "CARTA", "FICHA", "TABLA", "SALIR", "GANAR", "JUGAR", "PODER", "SABER",
-        "TIEMPO", "MUNDO", "CAMPO", "NORTE", "OESTE", "FUEGO", "TIERRA", "ROCA",
-        "ARBOL", "FLOR", "NUBE", "VIENTO", "CLARO", "LIBRO", "PAPEL", "LAPIZ"
-    };
-    const size_t totalSemillas = sizeof(VOCABULARIO_SEMILLA) / sizeof(VOCABULARIO_SEMILLA[0]);
-
-    std::vector<std::string> palabrasCandidatas;
-    for (size_t s = 0; s < totalSemillas; ++s) {
-        std::string w(VOCABULARIO_SEMILLA[s]);
-        if (diccionario->contienePalabra(w)) {
-            palabrasCandidatas.push_back(w);
-        }
-    }
-
-    for (size_t i = 0; i < fichas.size(); ++i) {
-        for (size_t j = 0; j < fichas.size(); ++j) {
-            if (i == j) continue;
-            std::string w2;
-            w2.push_back(fichas[i].getLetra());
-            w2.push_back(fichas[j].getLetra());
-            if (diccionario->contienePalabra(w2)) {
-                palabrasCandidatas.push_back(w2);
-            }
-
-            for (size_t k = 0; k < fichas.size(); ++k) {
-                if (k == i || k == j) continue;
-                std::string w3 = w2;
-                w3.push_back(fichas[k].getLetra());
-                if (diccionario->contienePalabra(w3)) {
-                    palabrasCandidatas.push_back(w3);
-                }
-            }
-        }
-    }
-
-    if (tablero.estaVacio()) {
-        for (size_t p = 0; p < palabrasCandidatas.size(); ++p) {
-            const std::string& w = palabrasCandidatas[p];
-            int largo = static_cast<int>(w.size());
-            for (int offset = 0; offset < largo; ++offset) {
-                int colIni = 4 - offset;
-                if (colIni >= 0 && colIni + largo <= TableroScrabble::DIMENSION) {
-                    candidatas.push_back(JugadaScrabble(4, colIni, 'H', w));
-                }
-            }
-        }
-        return;
-    }
-
-    for (int f = 0; f < TableroScrabble::DIMENSION; ++f) {
-        for (int c = 0; c < TableroScrabble::DIMENSION; ++c) {
-            char ancla = tablero.obtenerLetra(f, c);
-            if (ancla == '.') continue;
-
-            for (size_t p = 0; p < palabrasCandidatas.size(); ++p) {
-                const std::string& w = palabrasCandidatas[p];
-                for (size_t pos = 0; pos < w.size(); ++pos) {
-                    if (w[pos] != ancla) continue;
-
-                    int cIniH = c - static_cast<int>(pos);
-                    if (cIniH >= 0 && cIniH + static_cast<int>(w.size()) <= TableroScrabble::DIMENSION) {
-                        candidatas.push_back(JugadaScrabble(f, cIniH, 'H', w));
-                    }
-
-                    int fIniV = f - static_cast<int>(pos);
-                    if (fIniV >= 0 && fIniV + static_cast<int>(w.size()) <= TableroScrabble::DIMENSION) {
-                        candidatas.push_back(JugadaScrabble(fIniV, c, 'V', w));
-                    }
+    const std::vector<std::string> palabras = diccionario->obtenerPalabras();
+    std::set<std::string> vistas;
+    for (size_t p = 0; p < palabras.size(); ++p) {
+        const std::string& palabra = palabras[p];
+        if (palabra.size() < 2 || palabra.size() > TableroScrabble::DIMENSION) continue;
+        for (int f = 0; f < TableroScrabble::DIMENSION; ++f) {
+            for (int c = 0; c < TableroScrabble::DIMENSION; ++c) {
+                const char direcciones[2] = {'H', 'V'};
+                for (int d = 0; d < 2; ++d) {
+                    int finF = f + (direcciones[d] == 'V' ? static_cast<int>(palabra.size()) - 1 : 0);
+                    int finC = c + (direcciones[d] == 'H' ? static_cast<int>(palabra.size()) - 1 : 0);
+                    if (finF >= TableroScrabble::DIMENSION || finC >= TableroScrabble::DIMENSION) continue;
+                    JugadaScrabble candidata(f, c, direcciones[d], palabra);
+                    ResultadoEvaluacionJugada eval = tablero.evaluarJugada(candidata, *diccionario);
+                    if (!eval.valida || !mano.puedeFormarSubconjunto(eval.letrasRequeridasDeMano)) continue;
+                    std::ostringstream clave;
+                    clave << palabra << ':' << f << ':' << c << ':' << direcciones[d];
+                    if (vistas.insert(clave.str()).second) candidatas.push_back(candidata);
                 }
             }
         }
     }
 }
 
+void Scrabble::mostrarJugadasValidas(int indiceJugador) const {
+    std::vector<JugadaScrabble> candidatas;
+    generarJugadasBot(indiceJugador, candidatas);
+    std::cout << "\nSUGERENCIAS OPCIONALES DE JUGADAS\n";
+    std::cout << "Se muestran solo como ayuda; tu decides que jugada realizar.\n";
+    if (candidatas.empty()) {
+        std::cout << "  No se encontraron jugadas legales con tu atril. Puedes pasar el turno.\n";
+        return;
+    }
+    const size_t LIMITE_SUGERENCIAS = 10;
+    size_t cantidadMostrar = candidatas.size() < LIMITE_SUGERENCIAS
+        ? candidatas.size() : LIMITE_SUGERENCIAS;
+    for (size_t i = 0; i < cantidadMostrar; ++i) {
+        std::cout << "  " << (i + 1) << ". " << candidatas[i].palabra
+                  << " desde (" << (candidatas[i].filaInicio + 1) << ','
+                  << (candidatas[i].colInicio + 1) << ") "
+                  << (candidatas[i].direccion == 'H' ? "horizontal" : "vertical") << "\n";
+    }
+    if (candidatas.size() > cantidadMostrar) {
+        std::cout << "  ... y " << (candidatas.size() - cantidadMostrar)
+                  << " sugerencias adicionales.\n";
+    }
+}
+
 int Scrabble::procesarTurnoBot(int indiceJugador) {
     ManoScrabble& mano = manos[static_cast<size_t>(indiceJugador)];
-    const std::string& aliasBot = jugadores[static_cast<size_t>(indiceJugador)]->getAlias();
+    const std::string& aliasBot = jugadores[static_cast<size_t>(indiceJugador)]->getNombreVisible();
 
     std::cout << "\nTurno de " << aliasBot << " [BOT] analizando tablero...\n";
 
@@ -362,7 +337,7 @@ bool Scrabble::verificarFinPartida() {
         for (size_t j = 0; j < manos.size(); ++j) {
             if (manos[j].estaVacia()) {
                 std::ostringstream oss;
-                oss << jugadores[j]->getAlias()
+                oss << jugadores[j]->getNombreVisible()
                     << " agoto todas sus fichas con la bolsa vacia.";
                 finalizarPartida(oss.str());
                 return true;
@@ -490,6 +465,10 @@ bool Scrabble::deserializar(const std::vector<std::string>& lineas,
         mensajeError = "Matriz del tablero de Scrabble corrupta o topologicamente invalida.";
         return false;
     }
+    if (!tableroCargado.validarPalabras(*diccionario)) {
+        mensajeError = "El tablero guardado contiene una secuencia horizontal o vertical que no pertenece al diccionario.";
+        return false;
+    }
 
     size_t idxBolsa = 1 + static_cast<size_t>(TableroScrabble::DIMENSION);
     std::vector<std::string> tBolsa = Consola::dividir(lineas[idxBolsa], '|');
@@ -538,6 +517,36 @@ bool Scrabble::deserializar(const std::vector<std::string>& lineas,
         mensajeError = "Integridad violada: la suma de fichas en tablero, bolsa y atriles no es 96.";
         return false;
     }
+    // Verificar la distribucion letra por letra del Anexo A, no solo el total.
+    const int cantidades[26] = {12,2,4,5,12,1,2,2,6,1,1,4,2,5,9,2,1,5,6,4,5,1,1,1,1,1};
+    int conteos[26] = {0};
+    for (int f = 0; f < TableroScrabble::DIMENSION; ++f) {
+        for (int c = 0; c < TableroScrabble::DIMENSION; ++c) {
+            if (tableroCargado.tieneFicha(f, c)) {
+                char letra = tableroCargado.obtenerLetra(f, c);
+                if (letra < 'A' || letra > 'Z') { mensajeError = "Letra invalida en tablero."; return false; }
+                ++conteos[letra - 'A'];
+            }
+        }
+    }
+    const std::vector<FichaScrabble>& fichasBolsa = bolsaCargada.obtenerFichas();
+    for (size_t i = 0; i < fichasBolsa.size(); ++i) {
+        if (!fichasBolsa[i].esValida()) { mensajeError = "Ficha o puntuacion invalida en bolsa."; return false; }
+        ++conteos[fichasBolsa[i].getLetra() - 'A'];
+    }
+    for (size_t j = 0; j < manosCargadas.size(); ++j) {
+        const std::vector<FichaScrabble>& atril = manosCargadas[j].obtenerTodas();
+        for (size_t k = 0; k < atril.size(); ++k) {
+            if (!atril[k].esValida()) { mensajeError = "Ficha o puntuacion invalida en atril."; return false; }
+            ++conteos[atril[k].getLetra() - 'A'];
+        }
+    }
+    for (int l = 0; l < 26; ++l) {
+        if (conteos[l] != cantidades[l]) {
+            mensajeError = std::string("Distribucion de Scrabble invalida para la letra ") + static_cast<char>('A' + l) + ".";
+            return false;
+        }
+    }
 
     limpiarJugadores();
     jugadores = participantes;
@@ -555,5 +564,3 @@ bool Scrabble::deserializar(const std::vector<std::string>& lineas,
     ultimoEvento = "Partida de Scrabble reanudada desde archivo guardado.";
     return true;
 }
-
-

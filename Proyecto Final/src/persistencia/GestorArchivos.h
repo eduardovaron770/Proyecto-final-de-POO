@@ -28,5 +28,3 @@ private:
 };
 
 #endif // GESTOR_ARCHIVOS_H
-
-

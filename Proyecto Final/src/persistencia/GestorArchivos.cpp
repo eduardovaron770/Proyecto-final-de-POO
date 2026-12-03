@@ -146,11 +146,41 @@ bool GestorArchivos::leerConRecuperacion(const std::string& rutaFinal,
     if (existeArchivo(rutaBak)) {
         if (leerYValidarUnArchivo(rutaBak, lineasDatos)) {
             recuperadoDesdeBackup = true;
+            // Restaurar el archivo principal sin tocar el respaldo validado.
+            // guardarConRespaldo() reemplazaria .bak por el archivo principal
+            // corrupto, destruyendo precisamente la copia que acaba de salvarnos.
             std::ostringstream oss;
             for (size_t i = 0; i < lineasDatos.size(); ++i) {
                 oss << lineasDatos[i] << "\n";
             }
-            guardarConRespaldo(rutaFinal, oss.str());
+            std::string cuerpo = oss.str();
+            if (!cuerpo.empty() && cuerpo.back() != '\n') cuerpo.push_back('\n');
+            const std::string rutaTmp = rutaFinal + ".restore.tmp";
+            std::ofstream out(rutaTmp.c_str(), std::ios::binary | std::ios::trunc);
+            if (!out.is_open()) {
+                mensajeError = "Se encontro un respaldo valido, pero no se pudo crear el archivo temporal de restauracion.";
+                return false;
+            }
+            out << cuerpo;
+            out << "CHECKSUM|" << formatearHex(calcularChecksum(cuerpo)) << "\n";
+            out.flush();
+            if (!out.good()) {
+                out.close();
+                std::remove(rutaTmp.c_str());
+                mensajeError = "No se pudo escribir el archivo temporal de restauracion.";
+                return false;
+            }
+            out.close();
+            if (std::remove(rutaFinal.c_str()) != 0 && existeArchivo(rutaFinal)) {
+                std::remove(rutaTmp.c_str());
+                mensajeError = "No se pudo reemplazar el archivo principal corrupto.";
+                return false;
+            }
+            if (std::rename(rutaTmp.c_str(), rutaFinal.c_str()) != 0) {
+                std::remove(rutaTmp.c_str());
+                mensajeError = "No se pudo restaurar el archivo principal desde el respaldo.";
+                return false;
+            }
             return true;
         }
     }
@@ -174,5 +204,3 @@ bool GestorArchivos::eliminarArchivoYRespaldo(const std::string& rutaFinal) {
     }
     return ok1 && ok2;
 }
-
-

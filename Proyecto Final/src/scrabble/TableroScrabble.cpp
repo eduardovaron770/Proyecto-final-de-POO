@@ -161,6 +161,41 @@ bool TableroScrabble::esTopologicamenteValido() const {
     return alcanzadas == totalOcupadas;
 }
 
+bool TableroScrabble::validarPalabras(const Diccionario& diccionario) const {
+    // Al recuperar una partida, validar cada secuencia completa que exista
+    // horizontal o verticalmente. Las secuencias de una sola letra no son palabras.
+    for (int f = 0; f < DIMENSION; ++f) {
+        int c = 0;
+        while (c < DIMENSION) {
+            while (c < DIMENSION && letras[f][c] == '.') ++c;
+            int inicio = c;
+            std::string palabra;
+            while (c < DIMENSION && letras[f][c] != '.') {
+                palabra.push_back(letras[f][c]);
+                ++c;
+            }
+            if (palabra.size() >= 2 && !diccionario.contienePalabra(palabra)) return false;
+            if (c == inicio) ++c;
+        }
+    }
+
+    for (int c = 0; c < DIMENSION; ++c) {
+        int f = 0;
+        while (f < DIMENSION) {
+            while (f < DIMENSION && letras[f][c] == '.') ++f;
+            int inicio = f;
+            std::string palabra;
+            while (f < DIMENSION && letras[f][c] != '.') {
+                palabra.push_back(letras[f][c]);
+                ++f;
+            }
+            if (palabra.size() >= 2 && !diccionario.contienePalabra(palabra)) return false;
+            if (f == inicio) ++f;
+        }
+    }
+    return true;
+}
+
 ResultadoEvaluacionJugada TableroScrabble::evaluarJugada(
     const JugadaScrabble& jugada,
     const Diccionario& diccionario) const {
@@ -446,7 +481,13 @@ void TableroScrabble::imprimir() const {
         }
         std::cout << "\n";
     }
-    std::cout << "Leyenda: [**]=Centro(5,5) Normal | [TP]=Triple Palabra | [DP]=Doble Palabra | [TL]=Triple Letra | [DL]=Doble Letra\n";
+    std::cout << "\nLEYENDA DE CASILLAS:\n";
+    std::cout << "  [**] Centro (5,5): casilla normal donde debe pasar la primera palabra.\n";
+    std::cout << "  [TP] Triple palabra: multiplica por 3 el valor total de la palabra.\n";
+    std::cout << "  [DP] Doble palabra: multiplica por 2 el valor total de la palabra.\n";
+    std::cout << "  [TL] Triple letra: multiplica por 3 el valor de la ficha nueva.\n";
+    std::cout << "  [DL] Doble letra: multiplica por 2 el valor de la ficha nueva.\n";
+    std::cout << "  [..] Casilla normal: no aplica multiplicador.\n";
 }
 
 std::string TableroScrabble::serializar() const {
@@ -502,5 +543,3 @@ bool TableroScrabble::deserializar(const std::vector<std::string>& filasTexto) {
 
     return true;
 }
-
-

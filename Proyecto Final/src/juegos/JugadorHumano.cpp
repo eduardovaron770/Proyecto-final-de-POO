@@ -4,7 +4,9 @@
 
 JugadorHumano::JugadorHumano(const Perfil* perfil)
     : Jugador(perfil != nullptr ? perfil->getAlias() : "Invitado", TipoJugador::HUMANO),
-      perfilAsociado(perfil) {}
+      perfilAsociado(perfil) {
+    if (perfil != nullptr) nombreVisible = perfil->getNombre();
+}
 
 JugadorHumano::~JugadorHumano() {}
 
@@ -23,5 +25,3 @@ int JugadorHumano::decidirTurnoDomino(Domino& juego, int indiceJugador) {
 int JugadorHumano::decidirTurnoScrabble(Scrabble& juego, int indiceJugador) {
     return juego.procesarTurnoHumano(indiceJugador);
 }
-
-

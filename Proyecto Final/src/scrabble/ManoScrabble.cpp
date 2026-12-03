@@ -160,5 +160,3 @@ bool ManoScrabble::deserializar(const std::string& texto) {
     }
     return true;
 }
-
-

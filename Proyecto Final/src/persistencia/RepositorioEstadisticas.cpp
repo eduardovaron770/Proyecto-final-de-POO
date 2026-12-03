@@ -33,7 +33,6 @@ bool RepositorioEstadisticas::guardar(const ServicioEstadisticas& servicio) cons
 
 bool RepositorioEstadisticas::cargar(ServicioEstadisticas& servicio,
                                      std::string& mensajeAdvertencia) const {
-    servicio.limpiar();
     mensajeAdvertencia.clear();
 
     if (!GestorArchivos::existeArchivo(rutaArchivo) &&
@@ -71,7 +70,8 @@ bool RepositorioEstadisticas::cargar(ServicioEstadisticas& servicio,
         return false;
     }
 
-    servicio.setTotalesGlobales(totalDomino, totalScrabble);
+    ServicioEstadisticas temporal;
+    temporal.setTotalesGlobales(totalDomino, totalScrabble);
 
     int registrosValidos = 0;
     for (size_t i = 1; i < lineas.size(); ++i) {
@@ -80,13 +80,15 @@ bool RepositorioEstadisticas::cargar(ServicioEstadisticas& servicio,
         }
         std::vector<std::string> p = Consola::dividir(lineas[i], '|');
         if (p.size() != 11) {
-            continue;
+            mensajeAdvertencia = "Carga cancelada: registro de estadistica malformado en linea " + std::to_string(i + 1) + ".";
+            return false;
         }
 
         EstadisticaJugador est;
         est.alias = Consola::recortarEspacios(p[0]);
         if (est.alias.empty()) {
-            continue;
+            mensajeAdvertencia = "Carga cancelada: alias vacio en estadisticas.";
+            return false;
         }
 
         if (!Consola::esEnteroValido(p[1], est.partidasJugadasDomino) ||
@@ -99,26 +101,31 @@ bool RepositorioEstadisticas::cargar(ServicioEstadisticas& servicio,
             !Consola::esEnteroValido(p[8], est.partidasEmpatadasScrabble) ||
             !Consola::esEnteroValido(p[9], est.partidasPerdidasScrabble) ||
             !Consola::esEnteroValido(p[10], est.puntosAcumuladosScrabble)) {
-            continue;
+            mensajeAdvertencia = "Carga cancelada: valor numerico invalido en estadisticas linea " + std::to_string(i + 1) + ".";
+            return false;
         }
 
         if (est.partidasJugadasDomino < 0 || est.partidasGanadasDomino < 0 ||
             est.partidasEmpatadasDomino < 0 || est.partidasPerdidasDomino < 0 ||
             est.partidasJugadasScrabble < 0 || est.partidasGanadasScrabble < 0 ||
-            est.partidasEmpatadasScrabble < 0 || est.partidasPerdidasScrabble < 0) {
-            continue;
+            est.partidasEmpatadasScrabble < 0 || est.partidasPerdidasScrabble < 0 ||
+            est.partidasGanadasDomino + est.partidasEmpatadasDomino + est.partidasPerdidasDomino != est.partidasJugadasDomino ||
+            est.partidasGanadasScrabble + est.partidasEmpatadasScrabble + est.partidasPerdidasScrabble != est.partidasJugadasScrabble) {
+            mensajeAdvertencia = "Carga cancelada: estadistica negativa o inconsistente en linea " + std::to_string(i + 1) + ".";
+            return false;
         }
 
-        if (servicio.agregarRegistroCargado(est)) {
-            registrosValidos += 1;
+        if (!temporal.agregarRegistroCargado(est)) {
+            mensajeAdvertencia = "Carga cancelada: alias duplicado en estadisticas.";
+            return false;
         }
+        registrosValidos += 1;
     }
 
     if (registrosValidos != cantidad) {
-        mensajeAdvertencia = "Advertencia: el numero de registros de estadisticas no coincide con la cabecera.";
+        mensajeAdvertencia = "Carga cancelada: el numero de registros no coincide con la cabecera.";
+        return false;
     }
-
+    servicio = temporal;
     return true;
 }
-
-

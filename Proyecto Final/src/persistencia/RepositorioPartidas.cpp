@@ -276,5 +276,3 @@ bool RepositorioPartidas::eliminarRanura(int ranura) const {
     }
     return GestorArchivos::eliminarArchivoYRespaldo(construirRutaRanura(ranura));
 }
-
-

@@ -3,6 +3,12 @@
 
 #include <string>
 #include <vector>
+#include <stdexcept>
+
+class EntradaFinalizada : public std::runtime_error {
+public:
+    EntradaFinalizada() : std::runtime_error("Fin de entrada (EOF).") {}
+};
 
 class Consola {
 public:
@@ -27,5 +33,3 @@ public:
 };
 
 #endif // CONSOLA_H
-
-

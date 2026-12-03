@@ -47,5 +47,3 @@ public:
 };
 
 #endif // DOMINO_H
-
-

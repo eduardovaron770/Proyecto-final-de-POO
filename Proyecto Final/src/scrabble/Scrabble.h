@@ -25,6 +25,7 @@ private:
     void finalizarPartida(const std::string& motivo);
     bool intentarColocarPalabra(int indiceJugador, const JugadaScrabble& jugada, std::string& mensajeError);
     void generarJugadasBot(int indiceJugador, std::vector<JugadaScrabble>& candidatas) const;
+    void mostrarJugadasValidas(int indiceJugador) const;
 
 public:
     explicit Scrabble(const Diccionario* diccionarioCompartido);
@@ -46,5 +47,3 @@ public:
 };
 
 #endif // SCRABBLE_H
-
-

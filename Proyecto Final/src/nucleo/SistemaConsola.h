@@ -57,5 +57,3 @@ public:
 };
 
 #endif // SISTEMA_CONSOLA_H
-
-

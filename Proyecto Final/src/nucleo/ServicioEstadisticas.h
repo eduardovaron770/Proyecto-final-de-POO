@@ -33,5 +33,3 @@ public:
 };
 
 #endif // SERVICIO_ESTADISTICAS_H
-
-

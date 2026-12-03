@@ -23,5 +23,3 @@ public:
 };
 
 #endif // FICHA_SCRABBLE_H
-
-

@@ -56,5 +56,3 @@ void Juego::reanudarPartida() {
         estado = EstadoPartida::EN_CURSO;
     }
 }
-
-

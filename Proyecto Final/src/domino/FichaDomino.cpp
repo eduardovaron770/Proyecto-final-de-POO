@@ -78,5 +78,3 @@ bool FichaDomino::deserializar(const std::string& texto, FichaDomino& salida) {
     salida = candidata;
     return true;
 }
-
-

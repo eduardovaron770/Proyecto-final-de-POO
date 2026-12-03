@@ -92,5 +92,3 @@ const std::vector<Perfil>& RegistroJugadores::obtenerTodos() const {
 int RegistroJugadores::cantidadPerfiles() const {
     return static_cast<int>(perfiles.size());
 }
-
-

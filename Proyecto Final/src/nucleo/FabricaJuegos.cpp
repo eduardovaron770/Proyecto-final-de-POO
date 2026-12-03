@@ -13,5 +13,3 @@ Juego* FabricaJuegos::crearJuego(TipoJuego tipo, const Diccionario* diccionarioS
     }
     return nullptr;
 }
-
-

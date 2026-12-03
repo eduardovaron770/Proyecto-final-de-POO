@@ -12,5 +12,3 @@ public:
 };
 
 #endif // FABRICA_JUEGOS_H
-
-

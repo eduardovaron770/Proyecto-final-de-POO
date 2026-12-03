@@ -31,5 +31,3 @@ public:
 };
 
 #endif // MANO_DOMINO_H
-
-

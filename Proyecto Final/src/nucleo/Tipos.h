@@ -108,5 +108,3 @@ struct InfoRanura {
 };
 
 #endif // TIPOS_H
-
-

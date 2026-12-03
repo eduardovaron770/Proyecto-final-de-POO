@@ -16,5 +16,3 @@ public:
 };
 
 #endif // REPOSITORIO_ESTADISTICAS_H
-
-
