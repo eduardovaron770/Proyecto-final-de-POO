@@ -1,38 +1,31 @@
 #ifndef CONSOLA_H
 #define CONSOLA_H
 
-#include <iosfwd>
 #include <string>
+#include <vector>
 
-// Unica clase que lee y escribe por terminal.
 class Consola {
 public:
-    Consola(std::istream& entrada, std::ostream& salida);
-    Consola(const Consola&) = delete;
-    Consola& operator=(const Consola&) = delete;
+    static void limpiarBuffer();
+    static void limpiarPantalla();
+    static void pausar();
+    static void imprimirTitulo(const std::string& titulo);
+    static void imprimirSeparador();
+    static void imprimirMensaje(const std::string& mensaje);
+    static void imprimirError(const std::string& error);
 
-    void limpiarPantalla();
-    void escribir(const std::string& texto);
-    void escribirLinea(const std::string& texto = "");
-
-    // Lee una linea (sin espacios en los extremos). false si la entrada se cerro (EOF).
-    bool leerLinea(std::string& linea);
-
-    // Pide un entero en [minimo, maximo] y reintenta hasta que sea valido.
-    // ok = false si la entrada se cerro antes de obtener un valor.
-    int leerEntero(const std::string& pregunta, int minimo, int maximo, bool& ok);
-
-    // Muestra el mensaje y espera ENTER. false si la entrada se cerro.
-    bool confirmar(const std::string& mensaje);
-
-    bool isEntradaCerrada() const;
-
-private:
-    std::istream& entrada_;
-    std::ostream& salida_;
-    bool entradaCerrada_;
-
-    void limpiarEstadoEntrada();
+    static int leerEnteroEnRango(const std::string& prompt, int minimo, int maximo);
+    static std::string leerCadenaNoVacia(const std::string& prompt);
+    static std::string leerAliasValido(const std::string& prompt);
+    static std::string leerNombreValido(const std::string& prompt);
+    static bool leerConfirmacion(const std::string& prompt);
+    static std::string aMayusculas(const std::string& texto);
+    static std::string recortarEspacios(const std::string& texto);
+    static std::vector<std::string> dividir(const std::string& texto, char delimitador);
+    static bool esEnteroValido(const std::string& texto, int& salida);
+    static std::string obtenerFechaHoraActual();
 };
 
-#endif
+#endif // CONSOLA_H
+
+

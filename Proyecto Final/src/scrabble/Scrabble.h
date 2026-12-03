@@ -1,41 +1,50 @@
 #ifndef SCRABBLE_H
 #define SCRABBLE_H
 
-#include <string>
-#include <vector>
-
 #include "../juegos/Juego.h"
+#include "TableroScrabble.h"
+#include "BolsaScrabble.h"
+#include "ManoScrabble.h"
+#include "Diccionario.h"
+#include <vector>
+#include <string>
 
-class Diccionario;
-
-// STUB compilable. Las reglas reales (tablero 10x10, bolsa, validacion, puntaje) llegan
-// en la siguiente entrega.
 class Scrabble : public Juego {
-public:
-    // "diccionario" es una asociacion NO propietaria: Scrabble nunca lo libera.
-    explicit Scrabble(const Diccionario* diccionario);
-    ~Scrabble() override;
-
-    const Diccionario* getDiccionario() const;
-
-    TipoJuego getTipo() const override;
-    std::string getNombre() const override;
-    std::string getInstrucciones() const override;
-    bool isDisponible(std::string& motivo) const override;   // exige diccionario cargado
-    bool puedeIniciar(std::string& motivo) const override;
-    void iniciarPartida(Consola& consola) override;
-    ResultadoTurno ejecutarAccion(Consola& consola) override;
-    ResultadoPartida getResultado() const override;
-    void mostrarEstadoPublico(Consola& consola) const override;
-    void mostrarResultadoFinal(Consola& consola) const override;
-    void serializar(std::vector<std::string>& lineas) const override;
-    bool deserializar(const std::vector<std::string>& lineas, std::string& error) override;
-
-protected:
-    std::string describirManoActual() const override;
-
 private:
-    const Diccionario* diccionario_;
+    const Diccionario* diccionario;
+    TableroScrabble tablero;
+    BolsaScrabble bolsa;
+    std::vector<ManoScrabble> manos;
+    int pasesConsecutivos;
+    int indiceGanador;
+    std::vector<bool> jugadoresEmpatados;
+    std::vector<int> puntosObtenidosPartida;
+    std::vector<int> puntosDescontadosPartida;
+    std::string ultimoEvento;
+
+    void finalizarPartida(const std::string& motivo);
+    bool intentarColocarPalabra(int indiceJugador, const JugadaScrabble& jugada, std::string& mensajeError);
+    void generarJugadasBot(int indiceJugador, std::vector<JugadaScrabble>& candidatas) const;
+
+public:
+    explicit Scrabble(const Diccionario* diccionarioCompartido);
+    virtual ~Scrabble();
+
+    virtual bool iniciarNuevaPartida(const std::vector<Jugador*>& participantes) override;
+    virtual void mostrarEstado() const override;
+    virtual bool ejecutarTurno() override;
+    virtual bool verificarFinPartida() override;
+    virtual ResultadoPartida obtenerResultado() const override;
+
+    int procesarTurnoHumano(int indiceJugador);
+    int procesarTurnoBot(int indiceJugador);
+
+    virtual std::string serializar() const override;
+    virtual bool deserializar(const std::vector<std::string>& lineas,
+                              const std::vector<Jugador*>& participantes,
+                              std::string& mensajeError) override;
 };
 
-#endif
+#endif // SCRABBLE_H
+
+

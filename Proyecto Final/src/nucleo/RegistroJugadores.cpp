@@ -1,123 +1,96 @@
 #include "RegistroJugadores.h"
+#include "Consola.h"
+#include <cctype>
 
-#include "Perfil.h"
+RegistroJugadores::RegistroJugadores() {}
 
-using namespace std;
-
-namespace {
-
-string recortarTexto(const string& texto) {
-    size_t inicio = 0;
-    size_t fin = texto.size();
-    while (inicio < fin && (texto[inicio] == ' ' || texto[inicio] == '\t')) {
-        ++inicio;
-    }
-    while (fin > inicio && (texto[fin - 1] == ' ' || texto[fin - 1] == '\t')) {
-        --fin;
-    }
-    return texto.substr(inicio, fin - inicio);
+void RegistroJugadores::limpiar() {
+    perfiles.clear();
 }
 
-}  // namespace
-
-RegistroJugadores::RegistroJugadores() : perfiles_(), indice_() {}
-
-RegistroJugadores::~RegistroJugadores() {
-    vaciar();
-}
-
-string RegistroJugadores::normalizarId(const string& id) {
-    string resultado = recortarTexto(id);
-    for (size_t i = 0; i < resultado.size(); ++i) {
-        if (resultado[i] >= 'a' && resultado[i] <= 'z') {
-            resultado[i] = static_cast<char>(resultado[i] - 'a' + 'A');
+int RegistroJugadores::buscarIndicePorAlias(const std::string& alias) const {
+    std::string buscado = Consola::aMayusculas(Consola::recortarEspacios(alias));
+    for (size_t i = 0; i < perfiles.size(); ++i) {
+        if (Consola::aMayusculas(perfiles[i].getAlias()) == buscado) {
+            return static_cast<int>(i);
         }
     }
-    return resultado;
+    return -1;
 }
 
-bool RegistroJugadores::idValido(const string& idNormalizado) {
-    if (idNormalizado.empty() || idNormalizado.size() > 15) {
+bool RegistroJugadores::existeAlias(const std::string& alias) const {
+    return buscarIndicePorAlias(alias) != -1;
+}
+
+bool RegistroJugadores::registrarPerfil(const std::string& alias,
+                                        const std::string& nombre,
+                                        std::string& mensajeError) {
+    std::string limpioAlias = Consola::recortarEspacios(alias);
+    if (limpioAlias.size() < 2 || limpioAlias.size() > 16) {
+        mensajeError = "El identificador debe tener entre 2 y 16 caracteres.";
         return false;
     }
-    for (size_t i = 0; i < idNormalizado.size(); ++i) {
-        char caracter = idNormalizado[i];
-        bool permitido = (caracter >= 'A' && caracter <= 'Z') ||
-                         (caracter >= '0' && caracter <= '9') ||
-                         caracter == '_' || caracter == '-';
-        if (!permitido) {
+
+    for (size_t i = 0; i < limpioAlias.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(limpioAlias[i]);
+        if (!std::isalnum(c) && limpioAlias[i] != '_') {
+            mensajeError = "El identificador solo puede contener letras, numeros y guion bajo (_).";
             return false;
         }
     }
-    return true;
-}
 
-bool RegistroJugadores::nombreValido(const string& nombre) {
-    if (nombre.empty() || nombre.size() > 30) {
+    std::string limpioNombre = Consola::recortarEspacios(nombre);
+    if (limpioNombre.size() < 2 || limpioNombre.size() > 40) {
+        mensajeError = "El nombre debe tener entre 2 y 40 caracteres.";
         return false;
     }
-    for (size_t i = 0; i < nombre.size(); ++i) {
-        unsigned char caracter = static_cast<unsigned char>(nombre[i]);
-        if (caracter < 32 || caracter == 127 || caracter == '|' || caracter == ',' ||
-            caracter == ';') {
-            return false;
-        }
+
+    if (limpioNombre.find('|') != std::string::npos) {
+        mensajeError = "El nombre no puede contener el caracter '|'.";
+        return false;
     }
+
+    if (existeAlias(limpioAlias)) {
+        mensajeError = "Ya existe un jugador registrado con ese identificador.";
+        return false;
+    }
+
+    Perfil nuevo(limpioAlias, limpioNombre, Consola::obtenerFechaHoraActual());
+    perfiles.push_back(nuevo);
     return true;
 }
 
-Perfil* RegistroJugadores::registrar(const string& id, const string& nombre, string& error) {
-    string idNormalizado = normalizarId(id);
-    string nombreLimpio = recortarTexto(nombre);
+bool RegistroJugadores::agregarPerfilCargado(const Perfil& perfil) {
+    if (existeAlias(perfil.getAlias())) {
+        return false;
+    }
+    perfiles.push_back(perfil);
+    return true;
+}
 
-    if (!idValido(idNormalizado)) {
-        error = "ID invalido: use de 1 a 15 caracteres entre letras, numeros, '_' o '-'.";
+bool RegistroJugadores::eliminarPerfil(const std::string& alias) {
+    int indice = buscarIndicePorAlias(alias);
+    if (indice == -1) {
+        return false;
+    }
+    perfiles.erase(perfiles.begin() + indice);
+    return true;
+}
+
+const Perfil* RegistroJugadores::obtenerPerfil(const std::string& alias) const {
+    int indice = buscarIndicePorAlias(alias);
+    if (indice == -1) {
         return nullptr;
     }
-    if (!nombreValido(nombreLimpio)) {
-        error = "Nombre invalido: de 1 a 30 caracteres, sin los simbolos | , ;";
-        return nullptr;
-    }
-    if (indice_.find(idNormalizado) != indice_.end()) {
-        error = "Ya existe un jugador con el ID " + idNormalizado + ".";
-        return nullptr;
-    }
-
-    Perfil* nuevo = new Perfil(idNormalizado, nombreLimpio);
-    try {
-        perfiles_.push_back(nuevo);
-        indice_[idNormalizado] = nuevo;
-    } catch (...) {
-        if (!perfiles_.empty() && perfiles_.back() == nuevo) {
-            perfiles_.pop_back();
-        }
-        delete nuevo;
-        throw;
-    }
-    return nuevo;
+    return &perfiles[static_cast<size_t>(indice)];
 }
 
-Perfil* RegistroJugadores::buscar(const string& id) const {
-    map<string, Perfil*>::const_iterator posicion = indice_.find(normalizarId(id));
-    if (posicion == indice_.end()) {
-        return nullptr;
-    }
-    return posicion->second;
+const std::vector<Perfil>& RegistroJugadores::obtenerTodos() const {
+    return perfiles;
 }
 
-const vector<Perfil*>& RegistroJugadores::getPerfiles() const {
-    return perfiles_;
+int RegistroJugadores::cantidadPerfiles() const {
+    return static_cast<int>(perfiles.size());
 }
 
-size_t RegistroJugadores::getCantidad() const {
-    return perfiles_.size();
-}
 
-void RegistroJugadores::vaciar() {
-    indice_.clear();
-    for (size_t i = 0; i < perfiles_.size(); ++i) {
-        delete perfiles_[i];
-        perfiles_[i] = nullptr;
-    }
-    perfiles_.clear();
-}

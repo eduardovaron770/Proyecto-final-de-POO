@@ -1,30 +1,35 @@
 #ifndef MANO_DOMINO_H
 #define MANO_DOMINO_H
 
-#include <cstddef>
-#include <string>
-#include <vector>
-
 #include "FichaDomino.h"
+#include <vector>
+#include <string>
 
-// Fichas en poder de un jugador. El ORDEN es parte del estado (se serializa tal cual).
 class ManoDomino {
-public:
-    void agregar(const FichaDomino& ficha);                       // al final de la mano
-    bool quitar(std::size_t indice, FichaDomino& salida);         // conserva el orden del resto
-    const FichaDomino& getFicha(std::size_t indice) const;        // lanza std::out_of_range si no existe
-
-    std::size_t getTamano() const;
-    bool isVacia() const;
-    int getSumaPuntos() const;
-    const std::vector<FichaDomino>& getFichas() const;
-    bool restaurar(const std::vector<FichaDomino>& fichas);
-
-    std::string aTextoNumerado() const;   // "1) [a|b]   2) [c|d]"
-    std::string aTextoSimple() const;     // "[a|b] [c|d]"  o  "(sin fichas)"
-
 private:
-    std::vector<FichaDomino> fichas_;
+    std::vector<FichaDomino> fichas;
+
+public:
+    ManoDomino();
+
+    void limpiar();
+    void agregarFicha(const FichaDomino& ficha);
+    bool extraerFicha(size_t indice, FichaDomino& salida);
+    const FichaDomino& obtenerFicha(size_t indice) const;
+
+    size_t cantidad() const;
+    bool estaVacia() const;
+    int puntosTotales() const;
+    bool tieneFichaJugable(int extremoIzq, int extremoDer, bool mesaVacia) const;
+    std::vector<size_t> obtenerIndicesJugables(int extremoIzq, int extremoDer, bool mesaVacia) const;
+
+    const std::vector<FichaDomino>& obtenerTodas() const;
+    std::string aTextoNumerado() const;
+    std::string aTextoSimple() const;
+    std::string serializar() const;
+    bool deserializar(const std::string& texto);
 };
 
-#endif
+#endif // MANO_DOMINO_H
+
+

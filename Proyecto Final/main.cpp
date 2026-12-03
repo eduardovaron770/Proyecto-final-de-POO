@@ -1,8 +1,9 @@
 #include "src/nucleo/SistemaConsola.h"
 
-using namespace std;
-
 int main() {
     SistemaConsola sistema;
-    return sistema.ejecutar();
+    sistema.iniciar();
+    return 0;
 }
+
+

@@ -1,44 +1,88 @@
 #include "ReservaDomino.h"
-
+#include "../nucleo/Consola.h"
 #include <algorithm>
+#include <random>
+#include <chrono>
+#include <sstream>
 
-using namespace std;
+ReservaDomino::ReservaDomino() {}
 
-void ReservaDomino::llenarCompleta() {
-    fichas_.clear();
-    for (int izquierda = 0; izquierda <= FichaDomino::VALOR_MAXIMO; ++izquierda) {
-        for (int derecha = izquierda; derecha <= FichaDomino::VALOR_MAXIMO; ++derecha) {
-            fichas_.push_back(FichaDomino(izquierda, derecha));
+void ReservaDomino::limpiar() {
+    fichas.clear();
+}
+
+void ReservaDomino::inicializarJuegoCompleto() {
+    limpiar();
+    for (int i = 0; i <= 6; ++i) {
+        for (int j = i; j <= 6; ++j) {
+            fichas.push_back(FichaDomino(i, j));
         }
     }
 }
 
-void ReservaDomino::mezclar(mt19937& generador) {
-    shuffle(fichas_.begin(), fichas_.end(), generador);
+void ReservaDomino::barajar() {
+    unsigned seed = static_cast<unsigned>(
+        std::chrono::system_clock::now().time_since_epoch().count()
+    );
+    std::mt19937 generador(seed);
+    std::shuffle(fichas.begin(), fichas.end(), generador);
 }
 
-bool ReservaDomino::tomar(FichaDomino& salida) {
-    if (fichas_.empty()) {
+bool ReservaDomino::estaVacia() const {
+    return fichas.empty();
+}
+
+size_t ReservaDomino::cantidad() const {
+    return fichas.size();
+}
+
+bool ReservaDomino::robarFicha(FichaDomino& salida) {
+    if (fichas.empty()) {
         return false;
     }
-    salida = fichas_.front();
-    fichas_.pop_front();
+    salida = fichas.back();
+    fichas.pop_back();
     return true;
 }
 
-bool ReservaDomino::isVacia() const {
-    return fichas_.empty();
+const std::vector<FichaDomino>& ReservaDomino::obtenerFichas() const {
+    return fichas;
 }
 
-size_t ReservaDomino::getTamano() const {
-    return fichas_.size();
+std::string ReservaDomino::serializar() const {
+    if (fichas.empty()) {
+        return "VACIO";
+    }
+    std::ostringstream oss;
+    for (size_t i = 0; i < fichas.size(); ++i) {
+        if (i > 0) {
+            oss << ",";
+        }
+        oss << fichas[i].serializar();
+    }
+    return oss.str();
 }
 
-const deque<FichaDomino>& ReservaDomino::getFichas() const {
-    return fichas_;
-}
+bool ReservaDomino::deserializar(const std::string& texto) {
+    limpiar();
+    std::string limpio = Consola::recortarEspacios(texto);
+    if (limpio == "VACIO") {
+        return true;
+    }
+    if (limpio.empty()) {
+        return false;
+    }
 
-bool ReservaDomino::restaurar(const deque<FichaDomino>& orden) {
-    fichas_ = orden;
+    std::vector<std::string> tokens = Consola::dividir(limpio, ',');
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        FichaDomino ficha;
+        if (!FichaDomino::deserializar(tokens[i], ficha)) {
+            limpiar();
+            return false;
+        }
+        fichas.push_back(ficha);
+    }
     return true;
 }
+
+

@@ -1,619 +1,769 @@
 #include "Domino.h"
-
-#include <chrono>
-#include <random>
-
-#include "../juegos/Jugador.h"
 #include "../nucleo/Consola.h"
-#include "../persistencia/GestorArchivos.h"
+#include <iostream>
+#include <sstream>
+#include <iomanip>
 
-using namespace std;
-
-namespace {
-
-// random_device puede ser determinista en MinGW antiguos: se combina con el reloj.
-mt19937 crearGenerador() {
-    random_device dispositivo;
-    unsigned int tiempo = static_cast<unsigned int>(
-        chrono::steady_clock::now().time_since_epoch().count());
-    seed_seq semilla{dispositivo(), dispositivo(), tiempo};
-    return mt19937(semilla);
-}
-
-string unirFichas(const vector<FichaDomino>& fichas) {
-    if (fichas.empty()) {
-        return "-";
-    }
-    string texto;
-    for (size_t i = 0; i < fichas.size(); ++i) {
-        if (i > 0) {
-            texto += ",";
-        }
-        texto += fichas[i].aTexto();
-    }
-    return texto;
-}
-
-string unirFichas(const deque<FichaDomino>& fichas) {
-    return unirFichas(vector<FichaDomino>(fichas.begin(), fichas.end()));
-}
-
-// "-" representa una lista vacia.
-bool parsearFichas(const string& texto, vector<FichaDomino>& salida) {
-    salida.clear();
-    if (texto == "-") {
-        return true;
-    }
-    const vector<string> partes = GestorArchivos::dividir(texto, ',');
-    for (size_t i = 0; i < partes.size(); ++i) {
-        FichaDomino ficha;
-        if (!FichaDomino::desdeTexto(partes[i], ficha)) {
-            return false;
-        }
-        salida.push_back(ficha);
-    }
-    return true;
-}
-
-// Cadena en lineas de hasta 10 fichas para que no se desborde la consola.
-vector<string> formatearCadena(const CadenaDomino& cadena) {
-    vector<string> lineas;
-    if (cadena.isVacia()) {
-        lineas.push_back("(vacia)");
-        return lineas;
-    }
-    const vector<FichaDomino>& fichas = cadena.getFichas();
-    string actual;
-    for (size_t i = 0; i < fichas.size(); ++i) {
-        actual += fichas[i].aTextoVisible();
-        if ((i + 1) % 10 == 0 || i + 1 == fichas.size()) {
-            lineas.push_back(actual);
-            actual.clear();
-        }
-    }
-    return lineas;
-}
-
-string nombreExtremo(Extremo extremo) {
-    return extremo == Extremo::IZQUIERDO ? "izquierdo" : "derecho";
-}
-
-}  // namespace
-
-Domino::Domino() : Juego(), cadena_(), reserva_(), manos_(), jugadasRecientes_(), resultado_() {}
+Domino::Domino()
+    : Juego(TipoJuego::DOMINO),
+      pasesConsecutivos(0),
+      indiceGanadorRonda(-1),
+      cierrePorBloqueo(false),
+      fichaAperturaObligatoria(0, 0),
+      tieneFichaAperturaObligatoria(false),
+      ultimoEvento("Partida iniciada.") {}
 
 Domino::~Domino() {}
 
-TipoJuego Domino::getTipo() const {
-    return TipoJuego::DOMINO;
-}
-
-string Domino::getNombre() const {
-    return "Domino con robo de fichas";
-}
-
-string Domino::getInstrucciones() const {
-    return "DOMINO CON ROBO DE FICHAS (doble seis, 2 a 4 jugadores)\n"
-           "- Cada jugador recibe " + to_string(FICHAS_INICIALES) +
-           " fichas; el resto forma la reserva.\n"
-           "- Abre quien tenga el doble mas alto; si nadie tiene dobles, la ficha de mayor\n"
-           "  suma (desempate: mayor valor individual). Esa ficha se coloca automaticamente.\n"
-           "- En su turno debe colocar una ficha en un extremo libre si puede (puede invertirla).\n"
-           "- Si no puede, roba de la reserva de una en una hasta tener una ficha jugable, y la\n"
-           "  juega en ese mismo turno. Solo pasa si no tiene jugada y la reserva esta vacia.\n"
-           "- Gana quien se quede sin fichas. Si todos pasan seguidos (partida bloqueada), gana\n"
-           "  quien tenga la menor suma de puntos en la mano; si hay igualdad, hay empate.";
-}
-
-// ---------------------------------------------------------------- inicio de partida
-
-void Domino::seleccionarApertura(size_t& asiento, size_t& indiceFicha) const {
-    asiento = 0;
-    indiceFicha = 0;
-    bool hayDoble = false;
+void Domino::determinarJugadorInicial() {
+    int mejorJugador = 0;
     int mejorDoble = -1;
-    for (size_t a = 0; a < manos_.size(); ++a) {
-        for (size_t i = 0; i < manos_[a].getTamano(); ++i) {
-            const FichaDomino& ficha = manos_[a].getFicha(i);
-            if (ficha.isDoble() && ficha.getIzquierda() > mejorDoble) {
-                mejorDoble = ficha.getIzquierda();
-                asiento = a;
-                indiceFicha = i;
-                hayDoble = true;
+
+    // 1. Buscar el doble mas alto repartido (6|6 hasta 0|0)
+    for (size_t j = 0; j < manos.size(); ++j) {
+        const std::vector<FichaDomino>& fichas = manos[j].obtenerTodas();
+        for (size_t f = 0; f < fichas.size(); ++f) {
+            if (fichas[f].esDoble() && fichas[f].getIzquierdo() > mejorDoble) {
+                mejorDoble = fichas[f].getIzquierdo();
+                mejorJugador = static_cast<int>(j);
             }
         }
     }
-    if (hayDoble) {
-        return;
-    }
-    // Sin dobles: mayor suma; desempate por mayor valor individual (no queda empate residual).
-    int mejorSuma = -1;
-    int mejorMayor = -1;
-    for (size_t a = 0; a < manos_.size(); ++a) {
-        for (size_t i = 0; i < manos_[a].getTamano(); ++i) {
-            const FichaDomino& ficha = manos_[a].getFicha(i);
-            const int suma = ficha.getSuma();
-            const int mayor = ficha.getMayorValor();
-            if (suma > mejorSuma || (suma == mejorSuma && mayor > mejorMayor)) {
-                mejorSuma = suma;
-                mejorMayor = mayor;
-                asiento = a;
-                indiceFicha = i;
-            }
-        }
-    }
-}
 
-void Domino::iniciarPartida(Consola& consola) {
-    const size_t cantidad = getCantidadJugadores();
-    cadena_ = CadenaDomino();
-    reserva_ = ReservaDomino();
-    manos_.assign(cantidad, ManoDomino());
-    jugadasRecientes_.clear();
-    resultado_ = ResultadoPartida();
-    setTerminada(false);
-    setPasesConsecutivos(0);
-
-    if (cantidad < MIN_JUGADORES || cantidad > MAX_JUGADORES) {
-        consola.escribirLinea("No se puede repartir: se requieren de " +
-                              to_string(MIN_JUGADORES) + " a " + to_string(MAX_JUGADORES) +
-                              " jugadores.");
+    if (mejorDoble != -1) {
+        indiceTurnoActual = mejorJugador;
+        fichaAperturaObligatoria = FichaDomino(mejorDoble, mejorDoble);
+        tieneFichaAperturaObligatoria = true;
+        std::ostringstream oss;
+        oss << "Inicia " << jugadores[static_cast<size_t>(mejorJugador)]->getAlias()
+            << " y DEBE colocar el doble " << fichaAperturaObligatoria.aTexto() << ".";
+        ultimoEvento = oss.str();
         return;
     }
 
-    mt19937 generador = crearGenerador();
-    reserva_.llenarCompleta();
-    reserva_.mezclar(generador);
-    for (int ronda = 0; ronda < FICHAS_INICIALES; ++ronda) {
-        for (size_t asiento = 0; asiento < cantidad; ++asiento) {
-            FichaDomino ficha;
-            if (reserva_.tomar(ficha)) {
-                manos_[asiento].agregar(ficha);
+    // 2. Si nadie tiene dobles, inicia quien tenga la ficha de mayor suma.
+    // En caso de igualdad de suma, tiene prioridad la ficha con mayor valor individual.
+    int mayorSuma = -1;
+    int mayorIndividual = -1;
+    FichaDomino mejorFicha(0, 0);
+
+    for (size_t j = 0; j < manos.size(); ++j) {
+        const std::vector<FichaDomino>& fichas = manos[j].obtenerTodas();
+        for (size_t f = 0; f < fichas.size(); ++f) {
+            int suma = fichas[f].sumaPuntos();
+            int ind = fichas[f].maxValor();
+            if (suma > mayorSuma || (suma == mayorSuma && ind > mayorIndividual)) {
+                mayorSuma = suma;
+                mayorIndividual = ind;
+                mejorJugador = static_cast<int>(j);
+                mejorFicha = fichas[f];
             }
         }
     }
 
-    size_t asientoAbridor = 0;
-    size_t indiceAbridor = 0;
-    seleccionarApertura(asientoAbridor, indiceAbridor);
-    FichaDomino apertura;
-    manos_[asientoAbridor].quitar(indiceAbridor, apertura);
-    cadena_.colocar(apertura, Extremo::DERECHO);
+    indiceTurnoActual = mejorJugador;
+    fichaAperturaObligatoria = mejorFicha;
+    tieneFichaAperturaObligatoria = true;
 
-    const string anuncio = getJugadores()[asientoAbridor]->getNombre() + " abre la partida con " +
-                           apertura.aTextoVisible() + ".";
-    consola.escribirLinea(anuncio);
-    registrarJugadaReciente(anuncio);
-
-    setTurno((asientoAbridor + 1) % cantidad);
+    std::ostringstream oss;
+    oss << "Nadie recibio dobles. Inicia "
+        << jugadores[static_cast<size_t>(mejorJugador)]->getAlias()
+        << " y DEBE colocar " << fichaAperturaObligatoria.aTexto()
+        << " (suma " << mayorSuma << ", mayor valor individual " << mayorIndividual << ").";
+    ultimoEvento = oss.str();
 }
 
-// ------------------------------------------------------------------------- turnos
-
-vector<OpcionDomino> Domino::calcularOpciones(const ManoDomino& mano) const {
-    vector<OpcionDomino> opciones;
-    // Si ambos extremos valen lo mismo, un doble produce el mismo resultado en cualquiera:
-    // se ofrece una sola opcion (la izquierda) para no duplicar jugadas equivalentes.
-    const bool extremosIguales =
-        !cadena_.isVacia() && cadena_.getExtremoIzquierdo() == cadena_.getExtremoDerecho();
-    for (size_t i = 0; i < mano.getTamano(); ++i) {
-        const FichaDomino& ficha = mano.getFicha(i);
-        bool agregadaIzquierda = false;
-        if (cadena_.puedeColocar(ficha, Extremo::IZQUIERDO)) {
-            OpcionDomino opcion;
-            opcion.indiceFicha = i;
-            opcion.extremo = Extremo::IZQUIERDO;
-            opciones.push_back(opcion);
-            agregadaIzquierda = true;
-        }
-        const bool redundante = extremosIguales && ficha.isDoble() && agregadaIzquierda;
-        if (!redundante && cadena_.puedeColocar(ficha, Extremo::DERECHO)) {
-            OpcionDomino opcion;
-            opcion.indiceFicha = i;
-            opcion.extremo = Extremo::DERECHO;
-            opciones.push_back(opcion);
-        }
-    }
-    return opciones;
-}
-
-void Domino::registrarJugadaReciente(const string& texto) {
-    jugadasRecientes_.push_back(texto);
-    const size_t limite = getCantidadJugadores() > 0 ? getCantidadJugadores() : 1;
-    while (jugadasRecientes_.size() > limite) {
-        jugadasRecientes_.erase(jugadasRecientes_.begin());
-    }
-}
-
-ResultadoTurno Domino::ejecutarAccion(Consola& consola) {
-    ResultadoTurno resultadoTurno;
-
-    if (consola.isEntradaCerrada()) {
-        resultadoTurno.estado = ResultadoTurno::Estado::INTERRUMPIDA;
-        resultadoTurno.mensaje = "Entrada cerrada: turno cancelado.";
-        return resultadoTurno;
-    }
-    if (isTerminada()) {
-        resultadoTurno.estado = ResultadoTurno::Estado::TERMINADA;
-        return resultadoTurno;
-    }
-    Jugador* jugador = getJugadorActual();
-    const size_t asiento = getTurno();
-    if (jugador == nullptr || asiento >= manos_.size()) {
-        resultadoTurno.estado = ResultadoTurno::Estado::INTERRUMPIDA;
-        resultadoTurno.mensaje = "Estado de la partida invalido (la partida no fue iniciada).";
-        return resultadoTurno;
-    }
-
-    ManoDomino& mano = manos_[asiento];
-    vector<OpcionDomino> opciones = calcularOpciones(mano);
-
-    // Regla 7: sin jugada valida, se roba de una en una hasta obtener una jugable o agotar la reserva.
-    int robadas = 0;
-    while (opciones.empty() && !reserva_.isVacia()) {
-        FichaDomino robada;
-        if (!reserva_.tomar(robada)) {
-            break;
-        }
-        mano.agregar(robada);
-        ++robadas;
-        jugador->mostrarMensajePrivado(consola, "Robaste la ficha " + robada.aTextoVisible() + ".");
-        opciones = calcularOpciones(mano);
-    }
-
-    string descripcion = jugador->getNombre();
-    if (robadas > 0) {
-        descripcion += " roba " + to_string(robadas) + (robadas == 1 ? " ficha" : " fichas") +
-                       " de la reserva";
-    }
-
-    if (opciones.empty()) {
-        // Regla 8: solo pasa sin ficha jugable y con la reserva vacia.
-        setPasesConsecutivos(getPasesConsecutivos() + 1);
-        descripcion += (robadas > 0) ? " y pasa (sin jugada y la reserva esta vacia)."
-                                     : " pasa (sin jugada y la reserva esta vacia).";
-    } else {
-        ContextoDomino contexto;
-        contexto.mano = &mano;
-        contexto.cadena = &cadena_;
-        contexto.fichasEnReserva = reserva_.getTamano();
-        contexto.opciones = &opciones;
-
-        OpcionDomino elegida = jugador->elegirJugadaDomino(contexto, consola);
-        if (consola.isEntradaCerrada()) {
-            // Sin jugadas automaticas: la cadena y los pases quedan intactos.
-            resultadoTurno.estado = ResultadoTurno::Estado::INTERRUMPIDA;
-            resultadoTurno.mensaje = "Entrada cerrada: turno cancelado.";
-            return resultadoTurno;
-        }
-
-        bool valida = false;
-        for (size_t i = 0; i < opciones.size(); ++i) {
-            if (opciones[i].indiceFicha == elegida.indiceFicha &&
-                opciones[i].extremo == elegida.extremo) {
-                valida = true;
-                break;
-            }
-        }
-        if (!valida) {
-            elegida = opciones[0];   // defensa: el Jugador rompio el contrato
-        }
-
-        FichaDomino ficha;
-        mano.quitar(elegida.indiceFicha, ficha);
-        cadena_.colocar(ficha, elegida.extremo);
-        setPasesConsecutivos(0);
-        descripcion += string(robadas > 0 ? " y coloca " : " coloca ") + ficha.aTextoVisible() +
-                       " en el extremo " + nombreExtremo(elegida.extremo) + ".";
-    }
-
-    consola.escribirLinea(descripcion);
-    registrarJugadaReciente(descripcion);
-
-    if (evaluarFin(asiento)) {
-        setTerminada(true);
-        resultadoTurno.estado = ResultadoTurno::Estado::TERMINADA;
-        return resultadoTurno;
-    }
-
-    jugador->finalizarTurno(consola);
-    avanzarTurno();
-    resultadoTurno.estado = ResultadoTurno::Estado::CONTINUA;
-    return resultadoTurno;
-}
-
-bool Domino::evaluarFin(size_t asientoQueJugo) {
-    const bool sinFichas = manos_[asientoQueJugo].isVacia();
-    const bool bloqueo = !sinFichas &&
-                         getPasesConsecutivos() >= static_cast<int>(getCantidadJugadores());
-    if (!sinFichas && !bloqueo) {
+bool Domino::iniciarNuevaPartida(const std::vector<Jugador*>& participantes) {
+    if (participantes.size() < 2 || participantes.size() > 4) {
         return false;
     }
-    calcularResultado(sinFichas, asientoQueJugo);
+
+    limpiarJugadores();
+    jugadores = participantes;
+
+    mesa.limpiar();
+    reserva.inicializarJuegoCompleto();
+    reserva.barajar();
+
+    manos.clear();
+    manos.resize(jugadores.size());
+    jugadoresEmpatados.assign(jugadores.size(), false);
+
+    // Reparto oficial: 5 fichas por jugador
+    for (int ronda = 0; ronda < 5; ++ronda) {
+        for (size_t j = 0; j < jugadores.size(); ++j) {
+            FichaDomino robada;
+            if (!reserva.robarFicha(robada)) {
+                return false;
+            }
+            manos[j].agregarFicha(robada);
+        }
+    }
+
+    for (size_t j = 0; j < jugadores.size(); ++j) {
+        jugadores[j]->setPuntaje(0);
+    }
+
+    pasesConsecutivos = 0;
+    indiceGanadorRonda = -1;
+    cierrePorBloqueo = false;
+    numeroTurno = 1;
+    estado = EstadoPartida::EN_CURSO;
+
+    determinarJugadorInicial();
     return true;
 }
 
-void Domino::calcularResultado(bool sinFichas, size_t asientoGanador) {
-    resultado_ = ResultadoPartida();
-    resultado_.jugadores.resize(manos_.size());
-    for (size_t i = 0; i < manos_.size(); ++i) {
-        resultado_.jugadores[i].asiento = i;
-        resultado_.jugadores[i].puntaje = 0;
-        resultado_.jugadores[i].sumaRestante = manos_[i].getSumaPuntos();
-        resultado_.jugadores[i].veredicto = Veredicto::DERROTA;
-    }
-    if (sinFichas) {
-        resultado_.motivo = "un jugador se quedo sin fichas";
-        resultado_.jugadores[asientoGanador].veredicto = Veredicto::VICTORIA;
-        return;
-    }
-    resultado_.motivo = "partida bloqueada (todos pasaron consecutivamente)";
-    int menorSuma = resultado_.jugadores[0].sumaRestante;
-    for (size_t i = 1; i < resultado_.jugadores.size(); ++i) {
-        if (resultado_.jugadores[i].sumaRestante < menorSuma) {
-            menorSuma = resultado_.jugadores[i].sumaRestante;
-        }
-    }
-    int empatados = 0;
-    for (size_t i = 0; i < resultado_.jugadores.size(); ++i) {
-        if (resultado_.jugadores[i].sumaRestante == menorSuma) {
-            ++empatados;
-        }
-    }
-    for (size_t i = 0; i < resultado_.jugadores.size(); ++i) {
-        if (resultado_.jugadores[i].sumaRestante == menorSuma) {
-            resultado_.jugadores[i].veredicto =
-                (empatados == 1) ? Veredicto::VICTORIA : Veredicto::EMPATE;
-        }
-    }
-}
+void Domino::mostrarEstado() const {
+    Consola::imprimirTitulo("PARTIDA DE DOMINO (DOBLE SEIS CON ROBO)");
+    std::cout << "Turno #" << numeroTurno
+              << " | Fichas en reserva: " << reserva.cantidad()
+              << " | Pases consecutivos: " << pasesConsecutivos
+              << "/" << jugadores.size() << "\n";
+    std::cout << "Ultimo suceso: " << ultimoEvento << "\n";
+    Consola::imprimirSeparador();
 
-ResultadoPartida Domino::getResultado() const {
-    return resultado_;
-}
-
-// ----------------------------------------------------------------------- pantalla
-
-string Domino::describirManoActual() const {
-    const size_t asiento = getTurno();
-    if (asiento >= manos_.size()) {
-        return "(sin mano)";
-    }
-    return manos_[asiento].aTextoNumerado();
-}
-
-void Domino::mostrarEstadoPublico(Consola& consola) const {
-    consola.escribirLinea("=== " + getNombre() + " ===");
-    consola.escribirLinea("Cadena:");
-    const vector<string> lineas = formatearCadena(cadena_);
-    for (size_t i = 0; i < lineas.size(); ++i) {
-        consola.escribirLinea("  " + lineas[i]);
-    }
-    if (!cadena_.isVacia()) {
-        consola.escribirLinea("Extremos libres: izquierdo = " +
-                              to_string(cadena_.getExtremoIzquierdo()) +
-                              " | derecho = " + to_string(cadena_.getExtremoDerecho()));
-    }
-    consola.escribirLinea("Fichas en la reserva: " + to_string(reserva_.getTamano()));
-    consola.escribirLinea("Pases consecutivos: " + to_string(getPasesConsecutivos()));
-
-    consola.escribirLinea("Jugadores:");
-    const vector<Jugador*>& jugadores = getJugadores();
+    std::cout << "JUGADORES:\n";
     for (size_t i = 0; i < jugadores.size(); ++i) {
-        const bool esElTurno = (i == getTurno()) && !isTerminada();
-        consola.escribirLinea(string(esElTurno ? "  > " : "    ") + jugadores[i]->getNombre() +
-                              ": " +
-                              (i < manos_.size() ? to_string(manos_[i].getTamano()) : "?") +
-                              " fichas");
-    }
-    if (!jugadasRecientes_.empty()) {
-        consola.escribirLinea("Jugadas recientes:");
-        for (size_t i = 0; i < jugadasRecientes_.size(); ++i) {
-            consola.escribirLinea("  - " + jugadasRecientes_[i]);
+        bool esActual = (static_cast<int>(i) == indiceTurnoActual &&
+                         estado == EstadoPartida::EN_CURSO);
+        std::cout << (esActual ? " -> " : "    ")
+                  << std::left << std::setw(18) << jugadores[i]->getAlias()
+                  << (jugadores[i]->esBot() ? "[BOT]    " : "[HUMANO] ")
+                  << "Fichas en mano: " << manos[i].cantidad();
+        if (estado == EstadoPartida::FINALIZADA) {
+            std::cout << " | Restantes: " << manos[i].aTextoSimple()
+                      << " (Suma: " << manos[i].puntosTotales() << " pts)";
         }
+        std::cout << "\n";
     }
-    Jugador* actual = getJugadorActual();
-    if (actual != nullptr && !isTerminada()) {
-        consola.escribirLinea("Turno actual: " + actual->getNombre());
-    }
-}
 
-void Domino::mostrarResultadoFinal(Consola& consola) const {
-    consola.escribirLinea("=== FIN DE LA PARTIDA: " + getNombre() + " ===");
-    if (!isTerminada()) {
-        consola.escribirLinea("La partida no ha terminado.");
-        return;
-    }
-    consola.escribirLinea("Motivo del cierre: " + resultado_.motivo + ".");
-    if (!jugadasRecientes_.empty()) {
-        consola.escribirLinea("Ultima jugada: " + jugadasRecientes_.back());
-    }
-    consola.escribirLinea("Cadena final:");
-    const vector<string> lineas = formatearCadena(cadena_);
-    for (size_t i = 0; i < lineas.size(); ++i) {
-        consola.escribirLinea("  " + lineas[i]);
-    }
-    consola.escribirLinea("Fichas restantes:");
-    const vector<Jugador*>& jugadores = getJugadores();
-    string ganadores;
-    string empatados;
-    for (size_t i = 0; i < resultado_.jugadores.size() && i < jugadores.size(); ++i) {
-        const ResultadoJugador& datos = resultado_.jugadores[i];
-        consola.escribirLinea("  " + jugadores[i]->getNombre() + ": " +
-                              manos_[i].aTextoSimple() + "  -> suma " +
-                              to_string(datos.sumaRestante));
-        if (datos.veredicto == Veredicto::VICTORIA) {
-            ganadores += (ganadores.empty() ? "" : ", ") + jugadores[i]->getNombre();
-        } else if (datos.veredicto == Veredicto::EMPATE) {
-            empatados += (empatados.empty() ? "" : ", ") + jugadores[i]->getNombre();
+    Consola::imprimirSeparador();
+    if (mesa.estaVacia()) {
+        std::cout << "MESA: (Vacia";
+        if (tieneFichaAperturaObligatoria) {
+            std::cout << " - Apertura obligatoria con " << fichaAperturaObligatoria.aTexto();
         }
+        std::cout << ")\n";
+    } else {
+        std::cout << "EXTREMO IZQ: [" << mesa.extremoIzquierdo()
+                  << "]   <--->   EXTREMO DER: [" << mesa.extremoDerecho() << "]\n\n";
+        std::cout << "CADENA EN MESA:\n" << mesa.aTexto() << "\n";
     }
-    if (!ganadores.empty()) {
-        consola.escribirLinea("GANADOR: " + ganadores);
-    }
-    if (!empatados.empty()) {
-        consola.escribirLinea("EMPATE entre: " + empatados);
-    }
+    Consola::imprimirSeparador();
 }
 
-// ------------------------------------------------------------------ persistencia
-
-void Domino::serializar(vector<string>& lineas) const {
-    lineas.clear();
-    lineas.push_back("TURNO|" + to_string(getTurno()));
-    lineas.push_back("PASES|" + to_string(getPasesConsecutivos()));
-    lineas.push_back("CADENA|" + unirFichas(cadena_.getFichas()));
-    for (size_t i = 0; i < manos_.size(); ++i) {
-        lineas.push_back("MANO|" + to_string(i) + "|" + unirFichas(manos_[i].getFichas()));
-    }
-    lineas.push_back("RESERVA|" + unirFichas(reserva_.getFichas()));
-}
-
-bool Domino::deserializar(const vector<string>& lineas, string& error) {
-    const size_t cantidad = getCantidadJugadores();
-    if (cantidad < MIN_JUGADORES || cantidad > MAX_JUGADORES) {
-        error = "Antes de recuperar la partida deben agregarse de " + to_string(MIN_JUGADORES) +
-                " a " + to_string(MAX_JUGADORES) + " jugadores.";
+bool Domino::aplicarJugada(int indiceJugador, size_t indiceFicha, char lado) {
+    ManoDomino& mano = manos[static_cast<size_t>(indiceJugador)];
+    if (indiceFicha >= mano.cantidad()) {
         return false;
     }
 
-    bool tieneTurno = false;
-    bool tienePases = false;
-    bool tieneCadena = false;
-    bool tieneReserva = false;
-    int turno = 0;
-    int pases = 0;
-    vector<FichaDomino> fichasCadena;
-    vector<FichaDomino> fichasReserva;
-    vector<vector<FichaDomino> > fichasManos(cantidad);
-    vector<bool> tieneMano(cantidad, false);
+    FichaDomino ficha = mano.obtenerFicha(indiceFicha);
 
-    for (size_t i = 0; i < lineas.size(); ++i) {
-        const string prefijo = "linea " + to_string(i + 1) + ": ";
-        const vector<string> campos = GestorArchivos::dividir(lineas[i], '|');
-        const string& clave = campos[0];
+    if (mesa.estaVacia()) {
+        if (tieneFichaAperturaObligatoria && !(ficha == fichaAperturaObligatoria)) {
+            return false;
+        }
+        if (!mesa.colocarDerecha(ficha)) {
+            return false;
+        }
+        FichaDomino extraida;
+        mano.extraerFicha(indiceFicha, extraida);
+        tieneFichaAperturaObligatoria = false;
+        pasesConsecutivos = 0;
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                       " abrio la mesa con " + extraida.aTexto() + ".";
+        return true;
+    }
 
-        if (clave == "TURNO") {
-            if (campos.size() != 2 || tieneTurno || !GestorArchivos::aEntero(campos[1], turno)) {
-                error = prefijo + "TURNO invalido o repetido.";
-                return false;
-            }
-            tieneTurno = true;
-        } else if (clave == "PASES") {
-            if (campos.size() != 2 || tienePases || !GestorArchivos::aEntero(campos[1], pases)) {
-                error = prefijo + "PASES invalido o repetido.";
-                return false;
-            }
-            tienePases = true;
-        } else if (clave == "CADENA") {
-            if (campos.size() != 2 || tieneCadena || !parsearFichas(campos[1], fichasCadena)) {
-                error = prefijo + "CADENA invalida o repetida.";
-                return false;
-            }
-            tieneCadena = true;
-        } else if (clave == "RESERVA") {
-            if (campos.size() != 2 || tieneReserva || !parsearFichas(campos[1], fichasReserva)) {
-                error = prefijo + "RESERVA invalida o repetida.";
-                return false;
-            }
-            tieneReserva = true;
-        } else if (clave == "MANO") {
-            int asiento = 0;
-            if (campos.size() != 3 || !GestorArchivos::aEntero(campos[1], asiento) || asiento < 0 ||
-                static_cast<size_t>(asiento) >= cantidad ||
-                tieneMano[static_cast<size_t>(asiento)] ||
-                !parsearFichas(campos[2], fichasManos[static_cast<size_t>(asiento)])) {
-                error = prefijo + "MANO invalida, repetida o de un asiento inexistente.";
-                return false;
-            }
-            tieneMano[static_cast<size_t>(asiento)] = true;
+    if (lado == 'I') {
+        if (!mesa.puedeColocarIzquierda(ficha)) {
+            return false;
+        }
+        FichaDomino extraida;
+        mano.extraerFicha(indiceFicha, extraida);
+        mesa.colocarIzquierda(extraida);
+        pasesConsecutivos = 0;
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                       " coloco " + extraida.aTexto() + " por la IZQUIERDA.";
+        return true;
+    }
+
+    if (lado == 'D') {
+        if (!mesa.puedeColocarDerecha(ficha)) {
+            return false;
+        }
+        FichaDomino extraida;
+        mano.extraerFicha(indiceFicha, extraida);
+        mesa.colocarDerecha(extraida);
+        pasesConsecutivos = 0;
+        ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                       " coloco " + extraida.aTexto() + " por la DERECHA.";
+        return true;
+    }
+
+    return false;
+}
+
+int Domino::procesarTurnoHumano(int indiceJugador) {
+    ManoDomino& mano = manos[static_cast<size_t>(indiceJugador)];
+    std::cout << "\nTurno de " << jugadores[static_cast<size_t>(indiceJugador)]->getAlias() << "\n";
+    std::cout << "Tu mano: " << mano.aTextoNumerado() << "\n";
+    if (mesa.estaVacia() && tieneFichaAperturaObligatoria) {
+        std::cout << "[REGLA DE APERTURA] Debe iniciar colocando obligatoriamente la ficha "
+                  << fichaAperturaObligatoria.aTexto() << ".\n";
+    }
+
+    while (true) {
+        bool tieneJugable = mano.tieneFichaJugable(
+            mesa.extremoIzquierdo(), mesa.extremoDerecho(), mesa.estaVacia()
+        );
+
+        std::cout << "\nOpciones:\n";
+        std::cout << "  1. Jugar una ficha\n";
+        if (!tieneJugable && !reserva.estaVacia()) {
+            std::cout << "  2. Robar ficha de la reserva (" << reserva.cantidad() << " disponibles)\n";
+        } else if (!tieneJugable && reserva.estaVacia()) {
+            std::cout << "  2. Pasar turno (sin fichas jugables y reserva vacia)\n";
         } else {
-            error = prefijo + "clave desconocida '" + clave + "'.";
-            return false;
+            std::cout << "  2. Robar / Pasar (solo permitido si no tienes jugada valida)\n";
         }
-    }
+        std::cout << "  0. Pausar / Guardar / Salir de la partida\n";
 
-    if (!tieneTurno || !tienePases || !tieneCadena || !tieneReserva) {
-        error = "Faltan datos: se requieren TURNO, PASES, CADENA y RESERVA.";
-        return false;
-    }
-    for (size_t asiento = 0; asiento < cantidad; ++asiento) {
-        if (!tieneMano[asiento]) {
-            error = "Falta la MANO del asiento " + to_string(asiento) + ".";
-            return false;
-        }
-        if (fichasManos[asiento].empty()) {
-            error = "La mano del asiento " + to_string(asiento) +
-                    " esta vacia: una partida terminada no puede recuperarse.";
-            return false;
-        }
-    }
-    if (turno < 0 || static_cast<size_t>(turno) >= cantidad) {
-        error = "TURNO fuera de rango.";
-        return false;
-    }
-    if (pases < 0 || static_cast<size_t>(pases) >= cantidad) {
-        error = "PASES fuera de rango (debe ser menor que la cantidad de jugadores).";
-        return false;
-    }
-    if (pases > 0 && !fichasReserva.empty()) {
-        // Un pase solo ocurre con la reserva vacia, y la reserva nunca se vuelve a llenar.
-        error = "Estado inconsistente: no puede haber pases consecutivos con fichas en la reserva.";
-        return false;
-    }
-    if (fichasCadena.empty()) {
-        error = "La cadena no puede estar vacia en una partida en curso.";
-        return false;
-    }
-    CadenaDomino cadenaNueva;
-    if (!cadenaNueva.restaurar(fichasCadena)) {
-        error = "La cadena es inconsistente: dos fichas contiguas no empalman.";
-        return false;
-    }
+        int opcion = Consola::leerEnteroEnRango("Seleccione una opcion: ", 0, 2);
 
-    // Las 28 fichas deben aparecer exactamente una vez entre cadena, manos y reserva.
-    bool vistas[FichaDomino::VALOR_MAXIMO + 1][FichaDomino::VALOR_MAXIMO + 1];
-    for (int a = 0; a <= FichaDomino::VALOR_MAXIMO; ++a) {
-        for (int b = 0; b <= FichaDomino::VALOR_MAXIMO; ++b) {
-            vistas[a][b] = false;
+        if (opcion == 0) {
+            return 0;
         }
-    }
-    size_t total = 0;
-    vector<const vector<FichaDomino>*> grupos;
-    grupos.push_back(&fichasCadena);
-    grupos.push_back(&fichasReserva);
-    for (size_t asiento = 0; asiento < cantidad; ++asiento) {
-        grupos.push_back(&fichasManos[asiento]);
-    }
-    for (size_t g = 0; g < grupos.size(); ++g) {
-        for (size_t i = 0; i < grupos[g]->size(); ++i) {
-            const FichaDomino& ficha = (*grupos[g])[i];
-            const int menor = ficha.getIzquierda() < ficha.getDerecha() ? ficha.getIzquierda()
-                                                                        : ficha.getDerecha();
-            const int mayor = ficha.getMayorValor();
-            if (vistas[menor][mayor]) {
-                error = "La ficha " + ficha.aTextoVisible() + " aparece repetida.";
-                return false;
+
+        if (opcion == 2) {
+            if (tieneJugable) {
+                Consola::imprimirError("Tienes al menos una ficha jugable. Debes jugarla.");
+                continue;
             }
-            vistas[menor][mayor] = true;
-            ++total;
+
+            if (!reserva.estaVacia()) {
+                FichaDomino robada;
+                reserva.robarFicha(robada);
+                mano.agregarFicha(robada);
+                Consola::imprimirMensaje("Robaste la ficha: " + robada.aTexto());
+                std::cout << "Tu mano actualizada: " << mano.aTextoNumerado() << "\n";
+                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                               " robo una ficha de la reserva.";
+                continue;
+            } else {
+                pasesConsecutivos += 1;
+                ultimoEvento = jugadores[static_cast<size_t>(indiceJugador)]->getAlias() +
+                               " paso su turno (sin jugadas ni reserva).";
+                Consola::imprimirMensaje("Has pasado tu turno.");
+                return 1;
+            }
+        }
+
+        if (opcion == 1) {
+            if (!tieneJugable) {
+                Consola::imprimirError("No tienes fichas jugables. Debes robar o pasar.");
+                continue;
+            }
+
+            int numFicha = Consola::leerEnteroEnRango(
+                "Ingrese el numero de ficha a jugar (0 para cancelar): ",
+                0,
+                static_cast<int>(mano.cantidad())
+            );
+            if (numFicha == 0) {
+                continue;
+            }
+
+            size_t idx = static_cast<size_t>(numFicha - 1);
+            FichaDomino seleccionada = mano.obtenerFicha(idx);
+
+            if (mesa.estaVacia()) {
+                if (tieneFichaAperturaObligatoria && !(seleccionada == fichaAperturaObligatoria)) {
+                    Consola::imprimirError(
+                        "Por regla 3.3, debe abrir obligatoriamente con la ficha " +
+                        fichaAperturaObligatoria.aTexto() + "."
+                    );
+                    continue;
+                }
+                if (aplicarJugada(indiceJugador, idx, 'D')) {
+                    return 1;
+                }
+                Consola::imprimirError("No se pudo jugar esa ficha.");
+                continue;
+            }
+
+            bool puedeIzq = mesa.puedeColocarIzquierda(seleccionada);
+            bool puedeDer = mesa.puedeColocarDerecha(seleccionada);
+
+            if (!puedeIzq && !puedeDer) {
+                Consola::imprimirError("La ficha " + seleccionada.aTexto() +
+                                       " no encaja en ningun extremo.");
+                continue;
+            }
+
+            char lado = 'D';
+            if (puedeIzq && puedeDer && mesa.extremoIzquierdo() != mesa.extremoDerecho()) {
+                while (true) {
+                    std::string resp = Consola::aMayusculas(
+                        Consola::leerCadenaNoVacia(
+                            "Encaja en ambos extremos. Colocar a Izquierda (I) o Derecha (D)? "
+                        )
+                    );
+                    if (resp == "I" || resp == "D") {
+                        lado = resp[0];
+                        break;
+                    }
+                    Consola::imprimirError("Responda con I o D.");
+                }
+            } else if (puedeIzq) {
+                lado = 'I';
+            } else {
+                lado = 'D';
+            }
+
+            if (aplicarJugada(indiceJugador, idx, lado)) {
+                return 1;
+            }
+            Consola::imprimirError("Movimiento invalido.");
         }
     }
-    if (total != 28) {
-        error = "Se esperaban 28 fichas en total y hay " + to_string(total) + ".";
+}
+
+int Domino::procesarTurnoBot(int indiceJugador) {
+    ManoDomino& mano = manos[static_cast<size_t>(indiceJugador)];
+    const std::string& aliasBot = jugadores[static_cast<size_t>(indiceJugador)]->getAlias();
+
+    std::cout << "\nTurno de " << aliasBot << " [BOT]...\n";
+
+    // Respetar estrictamente la ficha de apertura obligatoria en el primer turno
+    if (mesa.estaVacia() && tieneFichaAperturaObligatoria) {
+        const std::vector<FichaDomino>& fichasMano = mano.obtenerTodas();
+        for (size_t i = 0; i < fichasMano.size(); ++i) {
+            if (fichasMano[i] == fichaAperturaObligatoria) {
+                aplicarJugada(indiceJugador, i, 'D');
+                Consola::imprimirMensaje(ultimoEvento);
+                Consola::pausar();
+                return 1;
+            }
+        }
+    }
+
+    int fichasRobadas = 0;
+    while (!mano.tieneFichaJugable(
+               mesa.extremoIzquierdo(), mesa.extremoDerecho(), mesa.estaVacia()) &&
+           !reserva.estaVacia()) {
+        FichaDomino robada;
+        reserva.robarFicha(robada);
+        mano.agregarFicha(robada);
+        fichasRobadas += 1;
+    }
+
+    if (fichasRobadas > 0) {
+        std::ostringstream oss;
+        oss << aliasBot << " robo " << fichasRobadas << " ficha(s) de la reserva.";
+        Consola::imprimirMensaje(oss.str());
+    }
+
+    std::vector<size_t> jugables = mano.obtenerIndicesJugables(
+        mesa.extremoIzquierdo(), mesa.extremoDerecho(), mesa.estaVacia()
+    );
+
+    if (jugables.empty()) {
+        pasesConsecutivos += 1;
+        ultimoEvento = aliasBot + " paso su turno (sin fichas jugables ni reserva).";
+        Consola::imprimirMensaje(ultimoEvento);
+        Consola::pausar();
+        return 1;
+    }
+
+    size_t mejorIndice = jugables[0];
+    char mejorLado = 'D';
+    int mejorPuntuacion = -100000;
+
+    for (size_t k = 0; k < jugables.size(); ++k) {
+        size_t idx = jugables[k];
+        FichaDomino f = mano.obtenerFicha(idx);
+
+        std::vector<char> ladosPosibles;
+        if (mesa.estaVacia()) {
+            ladosPosibles.push_back('D');
+        } else {
+            if (mesa.puedeColocarIzquierda(f)) ladosPosibles.push_back('I');
+            if (mesa.puedeColocarDerecha(f)) ladosPosibles.push_back('D');
+        }
+
+        for (size_t l = 0; l < ladosPosibles.size(); ++l) {
+            char lado = ladosPosibles[l];
+            int score = 0;
+
+            score += f.sumaPuntos() * 10;
+            if (f.esDoble()) {
+                score += 25;
+            }
+
+            int nuevoExtremo = f.getDerecho();
+            if (!mesa.estaVacia()) {
+                if (lado == 'I') {
+                    nuevoExtremo = (f.getDerecho() == mesa.extremoIzquierdo())
+                                       ? f.getIzquierdo()
+                                       : f.getDerecho();
+                } else {
+                    nuevoExtremo = (f.getIzquierdo() == mesa.extremoDerecho())
+                                       ? f.getDerecho()
+                                       : f.getIzquierdo();
+                }
+            }
+
+            int copiasEnMano = 0;
+            const std::vector<FichaDomino>& todas = mano.obtenerTodas();
+            for (size_t m = 0; m < todas.size(); ++m) {
+                if (m != idx && todas[m].contieneValor(nuevoExtremo)) {
+                    copiasEnMano += 1;
+                }
+            }
+            score += copiasEnMano * 12;
+            score += mesa.contarAparicionesNumero(nuevoExtremo) * 4;
+
+            if (score > mejorPuntuacion) {
+                mejorPuntuacion = score;
+                mejorIndice = idx;
+                mejorLado = lado;
+            }
+        }
+    }
+
+    aplicarJugada(indiceJugador, mejorIndice, mejorLado);
+    Consola::imprimirMensaje(ultimoEvento);
+    Consola::pausar();
+    return 1;
+}
+
+void Domino::finalizarPartidaPorDomino(int indiceGanador) {
+    indiceGanadorRonda = indiceGanador;
+    cierrePorBloqueo = false;
+    jugadoresEmpatados.assign(jugadores.size(), false);
+
+    int puntosGanados = 0;
+    for (size_t j = 0; j < manos.size(); ++j) {
+        if (static_cast<int>(j) != indiceGanador) {
+            puntosGanados += manos[j].puntosTotales();
+        }
+    }
+
+    for (size_t j = 0; j < jugadores.size(); ++j) {
+        if (static_cast<int>(j) == indiceGanador) {
+            jugadores[j]->setPuntaje(puntosGanados);
+        } else {
+            jugadores[j]->setPuntaje(0);
+        }
+    }
+
+    std::ostringstream oss;
+    oss << jugadores[static_cast<size_t>(indiceGanador)]->getAlias()
+        << " agoto todas sus fichas (Domino) y suma " << puntosGanados << " puntos.";
+    motivoFinalizacion = oss.str();
+    estado = EstadoPartida::FINALIZADA;
+}
+
+void Domino::finalizarPartidaPorBloqueo() {
+    cierrePorBloqueo = true;
+    jugadoresEmpatados.assign(jugadores.size(), false);
+
+    int menorPuntos = 1000000;
+    int indiceMenor = 0;
+    for (size_t j = 0; j < manos.size(); ++j) {
+        int pts = manos[j].puntosTotales();
+        if (pts < menorPuntos) {
+            menorPuntos = pts;
+            indiceMenor = static_cast<int>(j);
+        }
+    }
+
+    int empatados = 0;
+    for (size_t j = 0; j < manos.size(); ++j) {
+        if (manos[j].puntosTotales() == menorPuntos) {
+            empatados += 1;
+        }
+    }
+
+    if (empatados > 1) {
+        indiceGanadorRonda = -1;
+        std::ostringstream listaEmpatados;
+        bool primero = true;
+        for (size_t j = 0; j < jugadores.size(); ++j) {
+            jugadores[j]->setPuntaje(0);
+            if (manos[j].puntosTotales() == menorPuntos) {
+                jugadoresEmpatados[j] = true;
+                if (!primero) listaEmpatados << ", ";
+                listaEmpatados << jugadores[j]->getAlias();
+                primero = false;
+            }
+        }
+        std::ostringstream oss;
+        oss << "Juego cerrado por bloqueo con EMPATE entre: " << listaEmpatados.str()
+            << " (" << menorPuntos << " pts en mano).";
+        motivoFinalizacion = oss.str();
+    } else {
+        indiceGanadorRonda = indiceMenor;
+        int puntosGanados = 0;
+        for (size_t j = 0; j < manos.size(); ++j) {
+            if (static_cast<int>(j) != indiceMenor) {
+                puntosGanados += manos[j].puntosTotales();
+            }
+        }
+        for (size_t j = 0; j < jugadores.size(); ++j) {
+            if (static_cast<int>(j) == indiceMenor) {
+                jugadores[j]->setPuntaje(puntosGanados);
+            } else {
+                jugadores[j]->setPuntaje(0);
+            }
+        }
+        std::ostringstream oss;
+        oss << "Juego cerrado por bloqueo. Gana "
+            << jugadores[static_cast<size_t>(indiceMenor)]->getAlias()
+            << " con " << menorPuntos << " pts en mano (suma "
+            << puntosGanados << " pts).";
+        motivoFinalizacion = oss.str();
+    }
+
+    estado = EstadoPartida::FINALIZADA;
+}
+
+bool Domino::verificarFinPartida() {
+    for (size_t j = 0; j < manos.size(); ++j) {
+        if (manos[j].estaVacia()) {
+            finalizarPartidaPorDomino(static_cast<int>(j));
+            return true;
+        }
+    }
+
+    if (reserva.estaVacia() &&
+        pasesConsecutivos >= static_cast<int>(jugadores.size())) {
+        finalizarPartidaPorBloqueo();
+        return true;
+    }
+
+    return false;
+}
+
+bool Domino::ejecutarTurno() {
+    if (estado != EstadoPartida::EN_CURSO) {
         return false;
     }
 
-    // Todo valido: se reemplaza el estado.
-    deque<FichaDomino> ordenReserva(fichasReserva.begin(), fichasReserva.end());
-    cadena_ = cadenaNueva;
-    reserva_.restaurar(ordenReserva);
-    manos_.assign(cantidad, ManoDomino());
-    for (size_t asiento = 0; asiento < cantidad; ++asiento) {
-        manos_[asiento].restaurar(fichasManos[asiento]);
+    Jugador* actual = jugadores[static_cast<size_t>(indiceTurnoActual)];
+    int resultadoTurno = actual->decidirTurnoDomino(*this, indiceTurnoActual);
+
+    if (resultadoTurno == 0) {
+        pausarPartida();
+        return false;
     }
-    jugadasRecientes_.clear();
-    resultado_ = ResultadoPartida();
-    restaurarEstadoComun(static_cast<size_t>(turno), pases);
+
+    if (verificarFinPartida()) {
+        return false;
+    }
+
+    avanzarTurno();
     return true;
 }
+
+ResultadoPartida Domino::obtenerResultado() const {
+    ResultadoPartida res;
+    res.tipoJuego = TipoJuego::DOMINO;
+    res.motivoFin = motivoFinalizacion;
+
+    for (size_t i = 0; i < jugadores.size(); ++i) {
+        bool esGanador = (static_cast<int>(i) == indiceGanadorRonda);
+        bool esEmpate = (i < jugadoresEmpatados.size()) ? jugadoresEmpatados[i] : false;
+        res.resultados.push_back(
+            ResultadoJugador(
+                jugadores[i]->getAlias(),
+                jugadores[i]->getTipo(),
+                jugadores[i]->getPuntaje(),
+                esGanador,
+                esEmpate
+            )
+        );
+    }
+    return res;
+}
+
+bool Domino::verificarConjuntoCompleto28Fichas() const {
+    bool vista[7][7];
+    for (int i = 0; i < 7; ++i) {
+        for (int j = 0; j < 7; ++j) {
+            vista[i][j] = false;
+        }
+    }
+
+    int totalContadas = 0;
+    auto registrar = [&](const FichaDomino& f) -> bool {
+        if (!f.esValida()) {
+            return false;
+        }
+        int a = f.getIzquierdo();
+        int b = f.getDerecho();
+        if (a > b) {
+            int tmp = a;
+            a = b;
+            b = tmp;
+        }
+        if (vista[a][b]) {
+            return false;
+        }
+        vista[a][b] = true;
+        totalContadas += 1;
+        return true;
+    };
+
+    const std::deque<FichaDomino>& enMesa = mesa.obtenerFichas();
+    for (size_t i = 0; i < enMesa.size(); ++i) {
+        if (!registrar(enMesa[i])) return false;
+    }
+
+    const std::vector<FichaDomino>& enReserva = reserva.obtenerFichas();
+    for (size_t i = 0; i < enReserva.size(); ++i) {
+        if (!registrar(enReserva[i])) return false;
+    }
+
+    for (size_t j = 0; j < manos.size(); ++j) {
+        const std::vector<FichaDomino>& enMano = manos[j].obtenerTodas();
+        for (size_t i = 0; i < enMano.size(); ++i) {
+            if (!registrar(enMano[i])) return false;
+        }
+    }
+
+    return totalContadas == 28;
+}
+
+std::string Domino::serializar() const {
+    std::ostringstream oss;
+    oss << "TURNO|" << indiceTurnoActual << "|" << numeroTurno << "|" << pasesConsecutivos << "\n";
+    oss << "MESA|" << mesa.serializar() << "\n";
+    oss << "RESERVA|" << reserva.serializar() << "\n";
+    for (size_t j = 0; j < manos.size(); ++j) {
+        oss << "MANO|" << j << "|" << manos[j].serializar() << "\n";
+    }
+    return oss.str();
+}
+
+bool Domino::deserializar(const std::vector<std::string>& lineas,
+                          const std::vector<Jugador*>& participantes,
+                          std::string& mensajeError) {
+    if (participantes.size() < 2 || participantes.size() > 4) {
+        mensajeError = "Numero invalido de participantes para Domino.";
+        return false;
+    }
+
+    if (lineas.size() != 3 + participantes.size()) {
+        mensajeError = "Estructura de estado de Domino incompleta o corrupta.";
+        return false;
+    }
+
+    std::vector<std::string> tTurno = Consola::dividir(lineas[0], '|');
+    if (tTurno.size() != 4 || tTurno[0] != "TURNO") {
+        mensajeError = "Cabecera de turno invalida en Domino.";
+        return false;
+    }
+
+    int turnoAct = 0;
+    int numTurno = 0;
+    int pases = 0;
+    if (!Consola::esEnteroValido(tTurno[1], turnoAct) ||
+        !Consola::esEnteroValido(tTurno[2], numTurno) ||
+        !Consola::esEnteroValido(tTurno[3], pases)) {
+        mensajeError = "Valores numericos invalidos en el turno de Domino.";
+        return false;
+    }
+
+    if (turnoAct < 0 || turnoAct >= static_cast<int>(participantes.size()) ||
+        numTurno < 1 || pases < 0 || pases >= static_cast<int>(participantes.size())) {
+        mensajeError = "Indices de turno fuera de rango en Domino.";
+        return false;
+    }
+
+    std::vector<std::string> tMesa = Consola::dividir(lineas[1], '|');
+    if (tMesa.size() != 2 || tMesa[0] != "MESA") {
+        mensajeError = "Registro de mesa invalido en Domino.";
+        return false;
+    }
+    CadenaDomino mesaCargada;
+    if (!mesaCargada.deserializar(tMesa[1])) {
+        mensajeError = "La cadena de fichas de la mesa es invalida o no encaja.";
+        return false;
+    }
+
+    std::vector<std::string> tReserva = Consola::dividir(lineas[2], '|');
+    if (tReserva.size() != 2 || tReserva[0] != "RESERVA") {
+        mensajeError = "Registro de reserva invalido en Domino.";
+        return false;
+    }
+    ReservaDomino reservaCargada;
+    if (!reservaCargada.deserializar(tReserva[1])) {
+        mensajeError = "Fichas invalidas en la reserva de Domino.";
+        return false;
+    }
+
+    // Bajo la regla 3.8, no pueden existir pases consecutivos si la reserva aun tiene fichas
+    if (!reservaCargada.estaVacia() && pases > 0) {
+        mensajeError = "Inconsistencia: existen pases consecutivos con reserva no vacia.";
+        return false;
+    }
+
+    std::vector<ManoDomino> manosCargadas(participantes.size());
+    for (size_t j = 0; j < participantes.size(); ++j) {
+        std::vector<std::string> tMano = Consola::dividir(lineas[3 + j], '|');
+        int idxLeido = -1;
+        if (tMano.size() != 3 || tMano[0] != "MANO" ||
+            !Consola::esEnteroValido(tMano[1], idxLeido) ||
+            idxLeido != static_cast<int>(j)) {
+            mensajeError = "Registro de mano de jugador corrupto en Domino.";
+            return false;
+        }
+        if (!manosCargadas[j].deserializar(tMano[2])) {
+            mensajeError = "Fichas invalidas en la mano de un jugador.";
+            return false;
+        }
+        if (manosCargadas[j].estaVacia()) {
+            mensajeError = "Una partida guardada en curso no puede tener un jugador con 0 fichas.";
+            return false;
+        }
+    }
+
+    limpiarJugadores();
+    jugadores = participantes;
+    mesa = mesaCargada;
+    reserva = reservaCargada;
+    manos = manosCargadas;
+    jugadoresEmpatados.assign(jugadores.size(), false);
+    indiceTurnoActual = turnoAct;
+    numeroTurno = numTurno;
+    pasesConsecutivos = pases;
+    indiceGanadorRonda = -1;
+    cierrePorBloqueo = false;
+    tieneFichaAperturaObligatoria = false;
+    estado = EstadoPartida::EN_CURSO;
+    ultimoEvento = "Partida reanudada desde archivo guardado.";
+
+    if (!verificarConjuntoCompleto28Fichas()) {
+        limpiarJugadores();
+        mesa.limpiar();
+        reserva.limpiar();
+        manos.clear();
+        estado = EstadoPartida::NO_INICIADA;
+        mensajeError = "Integridad violada: el conjunto total no corresponde exactamente a las 28 fichas unicas del domino.";
+        return false;
+    }
+
+    // Si la partida fue guardada antes del primer movimiento con mesa vacia, recalcular apertura
+    if (mesa.estaVacia()) {
+        determinarJugadorInicial();
+        indiceTurnoActual = turnoAct;
+    }
+
+    return true;
+}
+
+

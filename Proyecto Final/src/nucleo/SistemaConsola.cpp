@@ -1,471 +1,670 @@
 #include "SistemaConsola.h"
-
-#include <exception>
-#include <iostream>
-#include <vector>
-
-#include "../juegos/Juego.h"
-#include "../juegos/Jugador.h"
-#include "../juegos/JugadorBot.h"
+#include "Consola.h"
+#include "FabricaJuegos.h"
 #include "../juegos/JugadorHumano.h"
-#include "Perfil.h"
-
-using namespace std;
-
-namespace {
-
-// Trunca a lo sumo "maximoBytes" sin partir una secuencia UTF-8 por la mitad.
-string truncarUtf8(const string& texto, size_t maximoBytes) {
-    if (texto.size() <= maximoBytes) {
-        return texto;
-    }
-    size_t corte = maximoBytes;
-    // Los bytes de continuacion UTF-8 tienen la forma 10xxxxxx: retroceder hasta el inicio.
-    while (corte > 0 && (static_cast<unsigned char>(texto[corte]) & 0xC0) == 0x80) {
-        --corte;
-    }
-    return texto.substr(0, corte);
-}
-
-}  // namespace
+#include "../juegos/JugadorBot.h"
+#include <iostream>
+#include <iomanip>
+#include <sstream>
 
 SistemaConsola::SistemaConsola()
-    : consola_(cin, cout),
-      archivos_("datos"),
-      registro_(),
-      estadisticas_(),
-      diccionario_(),
-      repoJugadores_(archivos_),
-      repoEstadisticas_(archivos_),
-      fabrica_(&diccionario_),
-      juegoActivo_(nullptr),
-      idRanuraActual_(0),
-      nombrePartidaActual_(),
-      resultadoRegistrado_(false) {}
+    : repoJugadores("datos/jugadores.txt"),
+      repoEstadisticas("datos/estadisticas.txt"),
+      repoPartidas("datos", 3),
+      partidaActual(nullptr),
+      ranuraActiva(0),
+      nombrePartidaActiva(""),
+      scrabbleDisponible(false),
+      ejecutando(false) {}
 
 SistemaConsola::~SistemaConsola() {
-    liberarJuegoActivo();   // primero la partida; luego C++ destruye los miembros en orden inverso
+    liberarPartidaActual();
 }
 
-int SistemaConsola::getIdRanuraActual() const {
-    return idRanuraActual_;
-}
-
-bool SistemaConsola::setIdRanuraActual(int idRanura) {
-    if (idRanura < 0) {
-        return false;
+void SistemaConsola::liberarPartidaActual() {
+    if (partidaActual != nullptr) {
+        delete partidaActual;
+        partidaActual = nullptr;
     }
-    idRanuraActual_ = idRanura;
-    return true;
+    ranuraActiva = 0;
+    nombrePartidaActiva.clear();
 }
 
-const string& SistemaConsola::getNombrePartidaActual() const {
-    return nombrePartidaActual_;
-}
+void SistemaConsola::inicializarSistema() {
+    Consola::imprimirTitulo("INICIALIZANDO CONSOLA DE JUEGOS DE MESA");
 
-bool SistemaConsola::setNombrePartidaActual(const string& nombre) {
-    if (nombre.size() > 40) {
-        return false;
+    std::string advertencia;
+    if (!repoJugadores.cargar(registroJugadores, advertencia)) {
+        Consola::imprimirError(advertencia);
+    } else if (!advertencia.empty()) {
+        Consola::imprimirMensaje("[AVISO] " + advertencia);
     }
-    for (size_t i = 0; i < nombre.size(); ++i) {
-        unsigned char caracter = static_cast<unsigned char>(nombre[i]);
-        if (caracter < 32 || caracter == 127 || caracter == '|' || caracter == ',' ||
-            caracter == ';') {
-            return false;
-        }
-    }
-    nombrePartidaActual_ = nombre;
-    return true;
-}
 
-bool SistemaConsola::isPartidaActiva() const {
-    return juegoActivo_ != nullptr;
-}
-
-int SistemaConsola::ejecutar() {
-    try {
-        cargarDatosGuardados();
-        cargarDiccionario();
-        menuPrincipal();
-    } catch (const exception& excepcion) {
-        liberarJuegoActivo();
-        consola_.escribirLinea(string("Error inesperado: ") + excepcion.what());
-        return 1;
+    advertencia.clear();
+    if (!repoEstadisticas.cargar(servicioEstadisticas, advertencia)) {
+        Consola::imprimirError(advertencia);
+    } else if (!advertencia.empty()) {
+        Consola::imprimirMensaje("[AVISO] " + advertencia);
     }
-    liberarJuegoActivo();
-    return 0;
-}
 
-void SistemaConsola::cargarDatosGuardados() {
-    string mensaje;
-    // Primero los jugadores: las estadisticas se validan contra ellos.
-    repoJugadores_.cargar(registro_, mensaje);
-    if (!mensaje.empty()) {
-        consola_.escribirLinea(mensaje);
+    const std::vector<Perfil>& perfiles = registroJugadores.obtenerTodos();
+    for (size_t i = 0; i < perfiles.size(); ++i) {
+        servicioEstadisticas.asegurarJugador(perfiles[i].getAlias());
     }
-    repoEstadisticas_.cargar(registro_, estadisticas_, mensaje);
-    if (!mensaje.empty()) {
-        consola_.escribirLinea(mensaje);
-    }
-}
 
-void SistemaConsola::guardarJugadores() {
-    string mensaje;
-    if (!repoJugadores_.guardar(registro_, mensaje)) {
-        consola_.escribirLinea("Aviso: no se pudieron guardar los jugadores en disco: " + mensaje);
-        consola_.escribirLinea("Los datos siguen en memoria durante esta sesion.");
-    } else if (!mensaje.empty()) {
-        consola_.escribirLinea(mensaje);
-    }
-}
-
-void SistemaConsola::guardarEstadisticas() {
-    string mensaje;
-    if (!repoEstadisticas_.guardar(registro_, estadisticas_, mensaje)) {
-        consola_.escribirLinea("Aviso: no se pudieron guardar las estadisticas en disco: " +
-                               mensaje);
-        consola_.escribirLinea("Los datos siguen en memoria durante esta sesion.");
-    } else if (!mensaje.empty()) {
-        consola_.escribirLinea(mensaje);
-    }
-}
-
-void SistemaConsola::cargarDiccionario() {
-    string error;
-    if (diccionario_.cargar(archivos_.getRuta("diccionario.txt"), error)) {
-        string aviso = "Diccionario cargado: " + to_string(diccionario_.getTamano()) + " palabras.";
-        if (diccionario_.getLineasIgnoradas() > 0) {
-            aviso += " Se ignoraron " + to_string(diccionario_.getLineasIgnoradas()) +
-                     " lineas con caracteres fuera de A-Z.";
-        }
-        consola_.escribirLinea(aviso);
+    if (diccionarioScrabble.cargarDesdeArchivo("datos/diccionario.txt")) {
+        scrabbleDisponible = true;
+        std::ostringstream oss;
+        oss << "Diccionario de Scrabble cargado ("
+            << diccionarioScrabble.cantidadPalabras() << " palabras).";
+        Consola::imprimirMensaje(oss.str());
     } else {
-        consola_.escribirLinea("Aviso: " + error + " Scrabble no estara disponible.");
+        scrabbleDisponible = false;
+        Consola::imprimirMensaje(
+            "[AVISO] No se pudo cargar 'datos/diccionario.txt'. Scrabble quedara deshabilitado."
+        );
     }
 }
 
-void SistemaConsola::menuPrincipal() {
-    bool salir = false;
-    while (!salir) {
-        consola_.escribirLinea();
-        consola_.escribirLinea("=== CONSOLA DE JUEGOS DE MESA ===");
-        consola_.escribirLinea("1. Registrar jugador");
-        consola_.escribirLinea("2. Listar jugadores");
-        consola_.escribirLinea("3. Nueva partida");
-        consola_.escribirLinea("4. Estadisticas");
-        consola_.escribirLinea("0. Salir");
-        bool ok = false;
-        int opcion = consola_.leerEntero("Opcion", 0, 4, ok);
-        if (!ok) {
-            break;   // entrada cerrada
-        }
-        switch (opcion) {
-            case 1: registrarJugador();  break;
-            case 2: listarJugadores();   break;
-            case 3: menuNuevaPartida();  break;
-            case 4: mostrarEstadisticas(); break;
-            case 0: salir = true;        break;
-            default: break;
-        }
+void SistemaConsola::iniciar() {
+    inicializarSistema();
+    ejecutando = true;
+
+    while (ejecutando) {
+        mostrarMenuPrincipal();
     }
+
+    Consola::imprimirMensaje("\nGracias por jugar. Hasta pronto.");
 }
 
-void SistemaConsola::registrarJugador() {
-    string id;
-    string nombre;
-    consola_.escribir("ID unico (letras/numeros, max 15): ");
-    if (!consola_.leerLinea(id)) {
-        return;
-    }
-    consola_.escribir("Nombre (max 30 caracteres): ");
-    if (!consola_.leerLinea(nombre)) {
-        return;
-    }
-    string error;
-    Perfil* perfil = registro_.registrar(id, nombre, error);
-    if (perfil == nullptr) {
-        consola_.escribirLinea("No se registro: " + error);
-        return;
-    }
-    consola_.escribirLinea("Jugador registrado: " + perfil->getNombre() + " (" + perfil->getId() +
-                           ")");
-    guardarJugadores();   // escritura atomica en datos/jugadores.txt
+void SistemaConsola::mostrarInstrucciones() const {
+    Consola::imprimirTitulo("INSTRUCCIONES DE USO Y REGLAS OFICIALES");
+
+    std::cout << "[1] FUNCIONAMIENTO GENERAL:\n";
+    std::cout << "  - Registre primero los jugadores (ID unico y nombre completo).\n";
+    std::cout << "  - Cada partida admite entre 2 y 4 jugadores sin repetir participantes.\n";
+    std::cout << "  - Al cambiar de turno entre jugadores humanos, la consola limpiara\n";
+    std::cout << "    la vista anterior y pedira confirmacion antes de revelar la mano.\n";
+    std::cout << "  - Puede pausar al inicio de su turno para guardar en hasta 3 ranuras.\n\n";
+
+    std::cout << "[2] REGLAS DE DOMINO CON ROBO DE FICHAS:\n";
+    std::cout << "  - 28 fichas doble-seis. Se reparten 5 fichas a cada jugador.\n";
+    std::cout << "  - Inicia quien posea el doble mas alto y DEBE colocarlo.\n";
+    std::cout << "  - Si nadie tiene dobles, inicia quien tenga la ficha de mayor suma\n";
+    std::cout << "    (desempata el mayor valor individual) y DEBE colocarla.\n";
+    std::cout << "  - Si tiene jugada valida, debe jugar. Si no, roba de una en una de\n";
+    std::cout << "    la reserva hasta poder jugar o agotarla. Solo pasa si no hay reserva.\n";
+    std::cout << "  - Termina cuando alguien agota sus fichas o todos pasan consecutivamente.\n\n";
+
+    std::cout << "[3] REGLAS DE SCRABBLE ADAPTADO (10x10):\n";
+    std::cout << "  - Tablero 10x10 (filas/columnas 1..10). 96 fichas (A-Z, sin comodines).\n";
+    std::cout << "  - El jugador inicial se elige al azar. Cada jugador recibe 7 letras.\n";
+    std::cout << "  - Acciones permitidas: colocar palabra o pasar. NO se permite cambiar fichas.\n";
+    std::cout << "  - La primera palabra debe tener >= 2 letras y pasar por el centro (5,5).\n";
+    std::cout << "  - Toda palabra nueva/cruzada debe estar en el diccionario y conectada\n";
+    std::cout << "    ortogonalmente. No hay bono extra por usar las 7 letras.\n";
+    std::cout << "  - Termina si la bolsa esta vacia y alguien agota su atril, o si todos\n";
+    std::cout << "    los participantes pasan consecutivamente (1 ronda completa).\n";
+    std::cout << "  - Al final se descuenta el valor de las letras sobrantes en atril\n";
+    std::cout << "    (sin transferirlas a otros y permitiendo puntaje final negativo).\n";
+
+    Consola::pausar();
 }
 
-void SistemaConsola::listarJugadores() {
-    const vector<Perfil*>& perfiles = registro_.getPerfiles();
-    consola_.escribirLinea();
-    if (perfiles.empty()) {
-        consola_.escribirLinea("No hay jugadores registrados.");
-        return;
-    }
-    consola_.escribirLinea("Jugadores registrados (" + to_string(perfiles.size()) + "):");
-    for (size_t i = 0; i < perfiles.size(); ++i) {
-        consola_.escribirLinea(to_string(i + 1) + ". " + perfiles[i]->getNombre() + "  [ID: " +
-                               perfiles[i]->getId() + "]");
-    }
-}
+void SistemaConsola::mostrarMenuPrincipal() {
+    Consola::imprimirTitulo("MENU PRINCIPAL - CONSOLA DE JUEGOS");
+    std::cout << "1. Gestionar perfiles de jugadores ("
+              << registroJugadores.cantidadPerfiles() << " registrados)\n";
+    std::cout << "2. Nueva partida de Domino (2 a 4 jugadores)\n";
+    std::cout << "3. Nueva partida de Scrabble 10x10 (2 a 4 jugadores)"
+              << (scrabbleDisponible ? "" : " [NO DISPONIBLE]") << "\n";
+    std::cout << "4. Continuar partida guardada\n";
+    std::cout << "5. Administrar partidas guardadas (ver / eliminar)\n";
+    std::cout << "6. Ver estadisticas y rankings\n";
+    std::cout << "7. Ver instrucciones y reglas de los juegos\n";
+    std::cout << "0. Salir\n";
 
-void SistemaConsola::mostrarEstadisticas() {
-    const TipoJuego juegos[] = {TipoJuego::DOMINO, TipoJuego::SCRABBLE};
-    const size_t cantidadJuegos = sizeof(juegos) / sizeof(juegos[0]);
-    const vector<Perfil*>& perfiles = registro_.getPerfiles();
+    int opcion = Consola::leerEnteroEnRango("\nSeleccione una opcion: ", 0, 7);
 
-    consola_.escribirLinea();
-    consola_.escribirLinea("=== ESTADISTICAS ===");
-    if (perfiles.empty()) {
-        consola_.escribirLinea("No hay jugadores registrados.");
-    }
-    for (size_t i = 0; i < perfiles.size(); ++i) {
-        consola_.escribirLinea(perfiles[i]->getNombre() + " (" + perfiles[i]->getId() + ")");
-        for (size_t j = 0; j < cantidadJuegos; ++j) {
-            const ResumenJuego& resumen = perfiles[i]->getResumen(juegos[j]);
-            consola_.escribirLinea("  " + FabricaJuegos::nombreJuego(juegos[j]) +
-                                   ": terminadas=" + to_string(resumen.terminadas) +
-                                   " victorias=" + to_string(resumen.victorias) +
-                                   " empates=" + to_string(resumen.empates) +
-                                   " derrotas=" + to_string(resumen.derrotas));
-        }
-    }
-    consola_.escribirLinea("Partidas terminadas por juego (cada partida cuenta una vez):");
-    for (size_t j = 0; j < cantidadJuegos; ++j) {
-        consola_.escribirLinea("  " + FabricaJuegos::nombreJuego(juegos[j]) + ": " +
-                               to_string(estadisticas_.getTotalTerminadas(juegos[j])));
-    }
-}
-
-void SistemaConsola::menuNuevaPartida() {
-    liberarJuegoActivo();
-    if (registro_.getCantidad() == 0) {
-        consola_.escribirLinea("Primero registre jugadores (opcion 1 del menu principal).");
-        return;
-    }
-    consola_.escribirLinea();
-    consola_.escribirLinea("--- NUEVA PARTIDA ---");
-    consola_.escribirLinea("1. Domino con robo de fichas");
-    consola_.escribirLinea("2. Scrabble adaptado");
-    consola_.escribirLinea("0. Volver");
-    bool ok = false;
-    int opcion = consola_.leerEntero("Juego", 0, 2, ok);
-    if (!ok || opcion == 0) {
-        return;
-    }
-    TipoJuego tipo = (opcion == 1) ? TipoJuego::DOMINO : TipoJuego::SCRABBLE;
-
-    juegoActivo_ = fabrica_.crear(tipo);   // desde aqui SistemaConsola es el propietario
-    if (juegoActivo_ == nullptr) {
-        consola_.escribirLinea("No se pudo crear el juego.");
-        return;
-    }
-    resultadoRegistrado_ = false;
-
-    // Disponibilidad previa: evita pedir participantes para una partida que no podra iniciar.
-    string motivoNoDisponible;
-    if (!juegoActivo_->isDisponible(motivoNoDisponible)) {
-        consola_.escribirLinea(motivoNoDisponible);
-        liberarJuegoActivo();
-        return;
-    }
-
-    consola_.escribirLinea();
-    consola_.escribirLinea(juegoActivo_->getInstrucciones());
-
-    if (!seleccionarParticipantes(tipo)) {
-        liberarJuegoActivo();
-        return;
-    }
-    string motivo;
-    if (!juegoActivo_->puedeIniciar(motivo)) {
-        consola_.escribirLinea("No se puede iniciar: " + motivo);
-        liberarJuegoActivo();
-        return;
-    }
-
-    juegoActivo_->iniciarPartida(consola_);
-    idRanuraActual_ = 0;
-
-    string nombrePartida = FabricaJuegos::nombreJuego(tipo) + " - ";
-    const vector<Jugador*>& jugadores = juegoActivo_->getJugadores();
-    for (size_t i = 0; i < jugadores.size(); ++i) {
-        if (i > 0) {
-            nombrePartida += " vs ";
-        }
-        nombrePartida += jugadores[i]->getNombre();
-    }
-    nombrePartida = truncarUtf8(nombrePartida, 40);
-    setNombrePartidaActual(nombrePartida);
-
-    jugarPartidaActiva();
-}
-
-bool SistemaConsola::seleccionarParticipantes(TipoJuego tipo) {
-    // La capacidad de admitir Bots la decide el propio Jugador (polimorfismo), no el tipo de juego.
-    JugadorBot sonda(1);
-    const bool permiteBots = sonda.admiteJuego(tipo);
-
-    const int minimoJugadores = static_cast<int>(Juego::MIN_JUGADORES);
-    const int maximoJugadores = static_cast<int>(Juego::MAX_JUGADORES);
-    const int disponibles = static_cast<int>(registro_.getCantidad());
-    const int minHumanos = permiteBots ? 1 : minimoJugadores;
-    const int maxHumanos = disponibles < maximoJugadores ? disponibles : maximoJugadores;
-
-    if (maxHumanos < minHumanos) {
-        consola_.escribirLinea("Se necesitan al menos " + to_string(minHumanos) +
-                               " jugadores registrados para este juego.");
-        return false;
-    }
-
-    bool ok = false;
-    int humanos = minHumanos;
-    if (minHumanos < maxHumanos) {
-        humanos = consola_.leerEntero("Cantidad de jugadores humanos", minHumanos, maxHumanos, ok);
-        if (!ok) {
-            return false;
-        }
-    }
-
-    int bots = 0;
-    if (permiteBots) {
-        const int maxBots = maximoJugadores - humanos;
-        const int minBots = humanos < minimoJugadores ? minimoJugadores - humanos : 0;
-        bots = minBots;
-        if (minBots < maxBots) {
-            bots = consola_.leerEntero("Cantidad de Bots", minBots, maxBots, ok);
-            if (!ok) {
-                return false;
-            }
-        }
-    }
-
-    const vector<Perfil*>& perfiles = registro_.getPerfiles();
-    vector<const Perfil*> elegidos;
-    for (int i = 0; i < humanos; ++i) {
-        bool agregado = false;
-        while (!agregado) {
-            consola_.escribirLinea();
-            for (size_t k = 0; k < perfiles.size(); ++k) {
-                bool yaElegido = false;
-                for (size_t m = 0; m < elegidos.size(); ++m) {
-                    if (elegidos[m] == perfiles[k]) {
-                        yaElegido = true;
-                    }
-                }
-                consola_.escribirLinea(to_string(k + 1) + ". " + perfiles[k]->getNombre() +
-                                       (yaElegido ? "  (ya elegido)" : ""));
-            }
-            int seleccion = consola_.leerEntero("Jugador " + to_string(i + 1), 1,
-                                                static_cast<int>(perfiles.size()), ok);
-            if (!ok) {
-                return false;
-            }
-            Perfil* perfil = perfiles[static_cast<size_t>(seleccion - 1)];
-            bool repetido = false;
-            for (size_t m = 0; m < elegidos.size(); ++m) {
-                if (elegidos[m] == perfil) {
-                    repetido = true;
-                }
-            }
-            if (repetido) {
-                consola_.escribirLinea("Ese jugador ya esta en la partida. Elija otro.");
-                continue;
-            }
-            Jugador* nuevo = new JugadorHumano(perfil);
-            string error;
-            if (juegoActivo_->agregarJugador(nuevo, error)) {
-                elegidos.push_back(perfil);
-                agregado = true;
+    switch (opcion) {
+        case 1:
+            gestionarPerfiles();
+            break;
+        case 2:
+            iniciarNuevaPartida(TipoJuego::DOMINO);
+            break;
+        case 3:
+            if (!scrabbleDisponible) {
+                Consola::imprimirError("Scrabble no esta disponible porque falta 'datos/diccionario.txt'.");
+                Consola::pausar();
             } else {
-                delete nuevo;   // la propiedad no se transfirio
-                consola_.escribirLinea(error);
+                iniciarNuevaPartida(TipoJuego::SCRABBLE);
+            }
+            break;
+        case 4:
+            cargarPartidaGuardada();
+            break;
+        case 5:
+            eliminarPartidaGuardada();
+            break;
+        case 6:
+            mostrarEstadisticasYRankings();
+            break;
+        case 7:
+            mostrarInstrucciones();
+            break;
+        case 0:
+            ejecutando = false;
+            break;
+    }
+}
+
+void SistemaConsola::gestionarPerfiles() {
+    bool volver = false;
+    while (!volver) {
+        Consola::imprimirTitulo("GESTION DE PERFILES DE JUGADORES");
+        std::cout << "1. Registrar nuevo jugador\n";
+        std::cout << "2. Listar jugadores registrados\n";
+        std::cout << "0. Volver al menu principal\n";
+
+        int opcion = Consola::leerEnteroEnRango("\nSeleccione una opcion: ", 0, 2);
+        switch (opcion) {
+            case 1:
+                registrarNuevoPerfil();
+                break;
+            case 2:
+                listarPerfilesRegistrados();
+                Consola::pausar();
+                break;
+            case 0:
+                volver = true;
+                break;
+        }
+    }
+}
+
+void SistemaConsola::registrarNuevoPerfil() {
+    Consola::imprimirTitulo("REGISTRAR NUEVO PERFIL");
+    std::string alias = Consola::leerAliasValido(
+        "Ingrese el identificador unico (ID, 2-16 caracteres alfanumericos/_): "
+    );
+    std::string nombre = Consola::leerNombreValido(
+        "Ingrese el nombre del jugador (2-40 caracteres): "
+    );
+
+    std::string mensajeError;
+    if (!registroJugadores.registrarPerfil(alias, nombre, mensajeError)) {
+        Consola::imprimirError(mensajeError);
+        Consola::pausar();
+        return;
+    }
+
+    servicioEstadisticas.asegurarJugador(alias);
+
+    if (!repoJugadores.guardar(registroJugadores)) {
+        Consola::imprimirError("No se pudo guardar el perfil en disco.");
+    }
+    if (!repoEstadisticas.guardar(servicioEstadisticas)) {
+        Consola::imprimirError("No se pudieron guardar las estadisticas en disco.");
+    }
+
+    Consola::imprimirMensaje("Perfil '" + alias + "' (" + nombre + ") registrado correctamente.");
+    Consola::pausar();
+}
+
+void SistemaConsola::listarPerfilesRegistrados() const {
+    Consola::imprimirTitulo("JUGADORES REGISTRADOS");
+    const std::vector<Perfil>& perfiles = registroJugadores.obtenerTodos();
+    if (perfiles.empty()) {
+        Consola::imprimirMensaje("No hay jugadores registrados todavia.");
+        return;
+    }
+
+    std::cout << std::left << std::setw(6) << "No."
+              << std::setw(18) << "ID (Alias)"
+              << std::setw(26) << "Nombre"
+              << "Fecha de registro\n";
+    Consola::imprimirSeparador();
+
+    for (size_t i = 0; i < perfiles.size(); ++i) {
+        std::cout << std::left << std::setw(6) << (i + 1)
+                  << std::setw(18) << perfiles[i].getAlias()
+                  << std::setw(26) << perfiles[i].getNombre()
+                  << perfiles[i].getFechaRegistro() << "\n";
+    }
+}
+
+const Perfil* SistemaConsola::seleccionarPerfilDisponible(
+    const std::vector<std::string>& yaElegidos) const {
+    const std::vector<Perfil>& todos = registroJugadores.obtenerTodos();
+    std::vector<const Perfil*> disponibles;
+
+    for (size_t i = 0; i < todos.size(); ++i) {
+        bool usado = false;
+        std::string aliasMayus = Consola::aMayusculas(todos[i].getAlias());
+        for (size_t j = 0; j < yaElegidos.size(); ++j) {
+            if (Consola::aMayusculas(yaElegidos[j]) == aliasMayus) {
+                usado = true;
+                break;
+            }
+        }
+        if (!usado) {
+            disponibles.push_back(&todos[i]);
+        }
+    }
+
+    if (disponibles.empty()) {
+        return nullptr;
+    }
+
+    std::cout << "\nPerfiles disponibles:\n";
+    for (size_t i = 0; i < disponibles.size(); ++i) {
+        std::cout << "  " << (i + 1) << ". " << disponibles[i]->getAlias()
+                  << " - " << disponibles[i]->getNombre() << "\n";
+    }
+
+    int sel = Consola::leerEnteroEnRango(
+        "Seleccione el numero de perfil: ",
+        1,
+        static_cast<int>(disponibles.size())
+    );
+    return disponibles[static_cast<size_t>(sel - 1)];
+}
+
+void SistemaConsola::liberarParticipantes(std::vector<Jugador*>& participantes) {
+    for (size_t i = 0; i < participantes.size(); ++i) {
+        delete participantes[i];
+    }
+    participantes.clear();
+}
+
+std::vector<Jugador*> SistemaConsola::configurarParticipantes(TipoJuego tipo) {
+    std::vector<Jugador*> participantes;
+    std::string nombreJuego = (tipo == TipoJuego::DOMINO) ? "DOMINO" : "SCRABBLE 10x10";
+    Consola::imprimirTitulo("CONFIGURAR PARTIDA DE " + nombreJuego);
+
+    int totalJugadores = Consola::leerEnteroEnRango(
+        "Numero total de jugadores (2 a 4): ", 2, 4
+    );
+
+    int maxHumanosPosibles = registroJugadores.cantidadPerfiles();
+    if (maxHumanosPosibles > totalJugadores) {
+        maxHumanosPosibles = totalJugadores;
+    }
+
+    if (maxHumanosPosibles == 0) {
+        Consola::imprimirMensaje(
+            "No hay perfiles humanos registrados. Se jugara una partida entre bots."
+        );
+    }
+
+    int numHumanos = 0;
+    if (maxHumanosPosibles > 0) {
+        std::ostringstream oss;
+        oss << "Cuantos jugadores humanos participaran? (0 a " << maxHumanosPosibles << "): ";
+        numHumanos = Consola::leerEnteroEnRango(oss.str(), 0, maxHumanosPosibles);
+    }
+
+    std::vector<std::string> aliasElegidos;
+    for (int i = 0; i < numHumanos; ++i) {
+        std::cout << "\n--- Seleccionando Jugador Humano #" << (i + 1) << " ---";
+        const Perfil* perfil = seleccionarPerfilDisponible(aliasElegidos);
+        if (perfil == nullptr) {
+            Consola::imprimirError("No hay mas perfiles humanos disponibles.");
+            liberarParticipantes(participantes);
+            return participantes;
+        }
+        aliasElegidos.push_back(perfil->getAlias());
+        participantes.push_back(new JugadorHumano(perfil));
+    }
+
+    int numBots = totalJugadores - numHumanos;
+    for (int i = 0; i < numBots; ++i) {
+        std::ostringstream oss;
+        oss << "Bot_" << (i + 1);
+        participantes.push_back(new JugadorBot(oss.str()));
+    }
+
+    return participantes;
+}
+
+void SistemaConsola::iniciarNuevaPartida(TipoJuego tipo) {
+    liberarPartidaActual();
+
+    std::vector<Jugador*> participantes = configurarParticipantes(tipo);
+    if (participantes.size() < 2) {
+        liberarParticipantes(participantes);
+        Consola::pausar();
+        return;
+    }
+
+    partidaActual = FabricaJuegos::crearJuego(tipo, &diccionarioScrabble);
+    if (partidaActual == nullptr) {
+        Consola::imprimirError("No se pudo instanciar el juego seleccionado.");
+        liberarParticipantes(participantes);
+        Consola::pausar();
+        return;
+    }
+
+    if (!partidaActual->iniciarNuevaPartida(participantes)) {
+        Consola::imprimirError("Error al inicializar la partida.");
+        liberarParticipantes(participantes);
+        liberarPartidaActual();
+        Consola::pausar();
+        return;
+    }
+
+    ranuraActiva = 0;
+    nombrePartidaActiva.clear();
+    ejecutarBuclePartida();
+}
+
+void SistemaConsola::ejecutarBuclePartida() {
+    if (partidaActual == nullptr) {
+        return;
+    }
+
+    while (partidaActual != nullptr &&
+           partidaActual->getEstado() == EstadoPartida::EN_CURSO) {
+        const std::vector<Jugador*>& jugadores = partidaActual->getJugadores();
+        int idxActual = partidaActual->getIndiceTurnoActual();
+        Jugador* jugadorTurno = jugadores[static_cast<size_t>(idxActual)];
+
+        // Limpiar vista anterior y pedir confirmacion antes de revelar mano privada
+        Consola::limpiarPantalla();
+        if (!jugadorTurno->esBot()) {
+            Consola::imprimirTitulo("CONFIRMACION DE CAMBIO DE TURNO");
+            std::cout << "Siguiente turno: " << jugadorTurno->getAlias() << "\n";
+            std::cout << "Asegurese de que los demas participantes no miren su mano.\n";
+            Consola::pausar();
+            Consola::limpiarPantalla();
+        }
+
+        partidaActual->mostrarEstado();
+
+        bool continuar = partidaActual->ejecutarTurno();
+        if (!continuar) {
+            if (partidaActual->getEstado() == EstadoPartida::PAUSADA) {
+                std::cout << "\n1. Guardar partida y volver al menu principal\n";
+                std::cout << "2. Salir al menu principal sin guardar\n";
+                std::cout << "3. Ver instrucciones y reglas\n";
+                std::cout << "4. Reanudar partida\n";
+                int op = Consola::leerEnteroEnRango("Seleccione una opcion: ", 1, 4);
+                if (op == 1) {
+                    guardarPartidaEnRanura();
+                    liberarPartidaActual();
+                    return;
+                } else if (op == 2) {
+                    liberarPartidaActual();
+                    return;
+                } else if (op == 3) {
+                    mostrarInstrucciones();
+                    partidaActual->reanudarPartida();
+                } else {
+                    partidaActual->reanudarPartida();
+                }
             }
         }
     }
 
-    for (int numero = 1; numero <= bots; ++numero) {
-        Jugador* bot = new JugadorBot(numero);
-        string error;
-        if (!juegoActivo_->agregarJugador(bot, error)) {
-            delete bot;
-            consola_.escribirLinea(error);
-            return false;
+    if (partidaActual != nullptr &&
+        partidaActual->getEstado() == EstadoPartida::FINALIZADA) {
+        Consola::limpiarPantalla();
+        partidaActual->mostrarEstado();
+        ResultadoPartida resultado = partidaActual->obtenerResultado();
+
+        Consola::imprimirTitulo("PARTIDA FINALIZADA");
+        Consola::imprimirMensaje("Motivo: " + resultado.motivoFin);
+        Consola::imprimirSeparador();
+
+        for (size_t i = 0; i < resultado.resultados.size(); ++i) {
+            const ResultadoJugador& r = resultado.resultados[i];
+            std::string etiqueta = "          ";
+            if (r.ganador) {
+                etiqueta = "[GANADOR] ";
+            } else if (r.empatado) {
+                etiqueta = "[EMPATE]  ";
+            }
+
+            if (resultado.tipoJuego == TipoJuego::SCRABBLE) {
+                std::cout << etiqueta
+                          << std::left << std::setw(16) << r.alias
+                          << "Obtenidos: " << std::setw(5) << r.puntosObtenidos
+                          << "Descuento: -" << std::setw(4) << r.puntosDescontados
+                          << "Final: " << r.puntaje << "\n";
+            } else {
+                std::cout << etiqueta
+                          << std::left << std::setw(18) << r.alias
+                          << "Puntaje: " << r.puntaje << "\n";
+            }
         }
+
+        servicioEstadisticas.registrarResultadoPartida(resultado);
+        if (!repoEstadisticas.guardar(servicioEstadisticas)) {
+            Consola::imprimirError("No se pudieron guardar las estadisticas actualizadas.");
+        }
+
+        if (ranuraActiva > 0) {
+            repoPartidas.eliminarRanura(ranuraActiva);
+            std::ostringstream oss;
+            oss << "Ranura #" << ranuraActiva
+                << " liberada automaticamente al finalizar la partida.";
+            Consola::imprimirMensaje(oss.str());
+        }
+
+        liberarPartidaActual();
+        Consola::pausar();
     }
-    return true;
 }
 
-void SistemaConsola::jugarPartidaActiva() {
-    while (juegoActivo_ != nullptr && !juegoActivo_->isTerminada()) {
-        juegoActivo_->presentarTurno(consola_);
+void SistemaConsola::mostrarRanurasGuardadas() const {
+    std::vector<InfoRanura> ranuras = repoPartidas.listarRanuras();
+    Consola::imprimirSeparador();
+    for (size_t i = 0; i < ranuras.size(); ++i) {
+        const InfoRanura& info = ranuras[i];
+        std::cout << "Ranura " << info.ranura << ": ";
+        if (!info.ocupada) {
+            std::cout << "[VACIA]\n";
+        } else {
+            std::string nombreJuego = (info.tipoJuego == TipoJuego::DOMINO)
+                                          ? "Domino"
+                                          : "Scrabble 10x10";
+            std::cout << "\"" << info.nombrePartida << "\" (" << nombreJuego << ")\n";
+            std::cout << "          Fecha: " << info.fechaGuardado
+                      << " | Turno pendiente: " << info.turnoPendiente << "\n";
+            std::cout << "          Jugadores (" << info.numeroJugadores << "): ";
+            for (size_t j = 0; j < info.participantes.size(); ++j) {
+                if (j > 0) std::cout << ", ";
+                std::cout << info.participantes[j];
+            }
+            std::cout << "\n";
+        }
+    }
+    Consola::imprimirSeparador();
+}
 
-        bool actuar = false;
-        while (!actuar) {
-            ComandoTurno comando = juegoActivo_->solicitarComando(consola_);
-            if (consola_.isEntradaCerrada()) {
-                liberarJuegoActivo();
+void SistemaConsola::guardarPartidaEnRanura() {
+    if (partidaActual == nullptr) {
+        return;
+    }
+
+    Consola::imprimirTitulo("GUARDAR PARTIDA");
+    mostrarRanurasGuardadas();
+
+    int ranura = ranuraActiva;
+    if (ranura > 0) {
+        std::ostringstream oss;
+        oss << "Esta partida pertenece a la Ranura #" << ranura
+            << " (\"" << nombrePartidaActiva << "\"). Actualizar esa misma ranura?";
+        if (!Consola::leerConfirmacion(oss.str())) {
+            ranura = Consola::leerEnteroEnRango(
+                "Seleccione ranura de guardado (1 a 3, 0 para cancelar): ", 0, 3
+            );
+            if (ranura == 0) {
                 return;
             }
-            if (comando == ComandoTurno::GUARDAR) {
-                guardarPartidaActual();
-            } else if (comando == ComandoTurno::ABANDONAR) {
-                bool ok = false;
-                int respuesta = consola_.leerEntero(
-                    "Abandonar sin contar la partida? (1 = si, 2 = no)", 1, 2, ok);
-                if (!ok || respuesta == 1) {
-                    consola_.limpiarPantalla();
-                    consola_.escribirLinea("Partida abandonada (no se registran estadisticas).");
-                    liberarJuegoActivo();
-                    return;
-                }
-            } else {
-                actuar = true;
-            }
         }
-
-        ResultadoTurno resultado = juegoActivo_->ejecutarAccion(consola_);
-        if (resultado.estado == ResultadoTurno::Estado::INTERRUMPIDA ||
-            consola_.isEntradaCerrada()) {
-            liberarJuegoActivo();
+    } else {
+        ranura = Consola::leerEnteroEnRango(
+            "Seleccione ranura de guardado (1 a 3, 0 para cancelar): ", 0, 3
+        );
+        if (ranura == 0) {
             return;
         }
-        if (!resultado.mensaje.empty()) {
-            consola_.escribirLinea(resultado.mensaje);
-        }
-        if (resultado.estado == ResultadoTurno::Estado::TERMINADA) {
-            break;
+    }
+
+    if (ranura != ranuraActiva && repoPartidas.estaRanuraOcupada(ranura)) {
+        if (!Consola::leerConfirmacion("La ranura ya contiene una partida. Desea reemplazarla?")) {
+            return;
         }
     }
-    if (juegoActivo_ != nullptr) {
-        finalizarPartida();
+
+    std::string nombreGuardar = nombrePartidaActiva;
+    if (nombreGuardar.empty() || ranura != ranuraActiva) {
+        nombreGuardar = Consola::leerNombreValido(
+            "Ingrese un nombre reconocible para esta partida: "
+        );
     }
+
+    std::string fecha = Consola::obtenerFechaHoraActual();
+    if (repoPartidas.guardarPartida(ranura, nombreGuardar, *partidaActual, fecha)) {
+        ranuraActiva = ranura;
+        nombrePartidaActiva = nombreGuardar;
+        Consola::imprimirMensaje("Partida '" + nombreGuardar + "' guardada exitosamente.");
+    } else {
+        Consola::imprimirError("No se pudo guardar la partida en disco.");
+    }
+    Consola::pausar();
 }
 
-bool SistemaConsola::guardarPartidaActual() {
-    consola_.escribirLinea("El guardado de partidas se implementa en la siguiente entrega.");
-    return false;
-}
+void SistemaConsola::cargarPartidaGuardada() {
+    Consola::imprimirTitulo("CONTINUAR PARTIDA GUARDADA");
+    mostrarRanurasGuardadas();
 
-void SistemaConsola::finalizarPartida() {
-    if (juegoActivo_ == nullptr) {
+    int ranura = Consola::leerEnteroEnRango(
+        "Seleccione la ranura a cargar (1 a 3, 0 para volver): ", 0, 3
+    );
+    if (ranura == 0) {
         return;
     }
-    consola_.limpiarPantalla();
-    ResultadoPartida resultado = juegoActivo_->getResultado();
-    juegoActivo_->mostrarResultadoFinal(consola_);
-    if (!resultadoRegistrado_) {
-        // Estadisticas UNA sola vez y ANTES de liberar la partida (se leen sus jugadores).
-        estadisticas_.registrarPartida(juegoActivo_->getTipo(), resultado,
-                                       juegoActivo_->getJugadores());
-        resultadoRegistrado_ = true;
-        guardarEstadisticas();   // escritura atomica en datos/estadisticas.txt
+
+    if (!repoPartidas.estaRanuraOcupada(ranura)) {
+        Consola::imprimirError("La ranura seleccionada esta vacia.");
+        Consola::pausar();
+        return;
     }
-    consola_.confirmar("Presione ENTER para volver al menu...");
-    liberarJuegoActivo();
+
+    liberarPartidaActual();
+
+    std::string mensajeError;
+    std::string nombreCargado;
+    Juego* juegoCargado = repoPartidas.cargarPartida(
+        ranura,
+        registroJugadores,
+        &diccionarioScrabble,
+        nombreCargado,
+        mensajeError
+    );
+
+    if (juegoCargado == nullptr) {
+        Consola::imprimirError("No se pudo cargar la partida: " + mensajeError);
+        Consola::pausar();
+        return;
+    }
+
+    partidaActual = juegoCargado;
+    ranuraActiva = ranura;
+    nombrePartidaActiva = nombreCargado;
+    Consola::imprimirMensaje("Partida '" + nombrePartidaActiva + "' cargada correctamente.");
+    Consola::pausar();
+    ejecutarBuclePartida();
 }
 
-void SistemaConsola::liberarJuegoActivo() {
-    delete juegoActivo_;   // destructor virtual: libera tambien a los Jugador
-    juegoActivo_ = nullptr;
-    idRanuraActual_ = 0;
-    nombrePartidaActual_.clear();
-    resultadoRegistrado_ = false;
+void SistemaConsola::eliminarPartidaGuardada() {
+    Consola::imprimirTitulo("ADMINISTRAR PARTIDAS GUARDADAS");
+    mostrarRanurasGuardadas();
+
+    int ranura = Consola::leerEnteroEnRango(
+        "Seleccione la ranura a eliminar (1 a 3, 0 para volver): ", 0, 3
+    );
+    if (ranura == 0) {
+        return;
+    }
+
+    if (!repoPartidas.estaRanuraOcupada(ranura)) {
+        Consola::imprimirError("La ranura ya se encuentra vacia.");
+        Consola::pausar();
+        return;
+    }
+
+    if (Consola::leerConfirmacion("Seguro que desea eliminar permanentemente esta partida?")) {
+        if (repoPartidas.eliminarRanura(ranura)) {
+            Consola::imprimirMensaje("Ranura eliminada correctamente.");
+        } else {
+            Consola::imprimirError("No se pudo eliminar el archivo de la ranura.");
+        }
+    }
+    Consola::pausar();
 }
+
+void SistemaConsola::mostrarEstadisticasYRankings() const {
+    Consola::imprimirTitulo("ESTADISTICAS Y RANKINGS DE JUGADORES");
+    std::cout << "Total global de partidas terminadas de Domino  : "
+              << servicioEstadisticas.getTotalPartidasTerminadasDomino() << "\n";
+    std::cout << "Total global de partidas terminadas de Scrabble: "
+              << servicioEstadisticas.getTotalPartidasTerminadasScrabble() << "\n";
+
+    std::vector<EstadisticaJugador> rankDomino = servicioEstadisticas.obtenerRankingDomino();
+    std::cout << "\n--- RANKING DOMINO ---\n";
+    if (rankDomino.empty()) {
+        std::cout << "Sin registros disponibles.\n";
+    } else {
+        std::cout << std::left << std::setw(5) << "Pos"
+                  << std::setw(16) << "Alias"
+                  << std::setw(9) << "Jugadas"
+                  << std::setw(9) << "Ganadas"
+                  << std::setw(10) << "Empates"
+                  << std::setw(10) << "Derrotas"
+                  << "Puntos\n";
+        Consola::imprimirSeparador();
+        for (size_t i = 0; i < rankDomino.size(); ++i) {
+            const EstadisticaJugador& e = rankDomino[i];
+            std::cout << std::left << std::setw(5) << (i + 1)
+                      << std::setw(16) << e.alias
+                      << std::setw(9) << e.partidasJugadasDomino
+                      << std::setw(9) << e.partidasGanadasDomino
+                      << std::setw(10) << e.partidasEmpatadasDomino
+                      << std::setw(10) << e.partidasPerdidasDomino
+                      << e.puntosAcumuladosDomino << "\n";
+        }
+    }
+
+    std::vector<EstadisticaJugador> rankScrabble = servicioEstadisticas.obtenerRankingScrabble();
+    std::cout << "\n--- RANKING SCRABBLE 10x10 ---\n";
+    if (rankScrabble.empty()) {
+        std::cout << "Sin registros disponibles.\n";
+    } else {
+        std::cout << std::left << std::setw(5) << "Pos"
+                  << std::setw(16) << "Alias"
+                  << std::setw(9) << "Jugadas"
+                  << std::setw(9) << "Ganadas"
+                  << std::setw(10) << "Empates"
+                  << std::setw(10) << "Derrotas"
+                  << "Puntos\n";
+        Consola::imprimirSeparador();
+        for (size_t i = 0; i < rankScrabble.size(); ++i) {
+            const EstadisticaJugador& e = rankScrabble[i];
+            std::cout << std::left << std::setw(5) << (i + 1)
+                      << std::setw(16) << e.alias
+                      << std::setw(9) << e.partidasJugadasScrabble
+                      << std::setw(9) << e.partidasGanadasScrabble
+                      << std::setw(10) << e.partidasEmpatadasScrabble
+                      << std::setw(10) << e.partidasPerdidasScrabble
+                      << e.puntosAcumuladosScrabble << "\n";
+        }
+    }
+
+    Consola::pausar();
+}
+
+

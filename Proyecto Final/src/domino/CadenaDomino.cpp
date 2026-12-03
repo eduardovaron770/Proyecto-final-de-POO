@@ -1,65 +1,153 @@
 #include "CadenaDomino.h"
+#include "../nucleo/Consola.h"
+#include <sstream>
+#include <vector>
 
-using namespace std;
+CadenaDomino::CadenaDomino() {}
 
-bool CadenaDomino::isVacia() const {
-    return fichas_.empty();
+void CadenaDomino::limpiar() {
+    cadena.clear();
 }
 
-size_t CadenaDomino::getTamano() const {
-    return fichas_.size();
+bool CadenaDomino::estaVacia() const {
+    return cadena.empty();
 }
 
-int CadenaDomino::getExtremoIzquierdo() const {
-    return fichas_.empty() ? -1 : fichas_.front().getIzquierda();
+size_t CadenaDomino::longitud() const {
+    return cadena.size();
 }
 
-int CadenaDomino::getExtremoDerecho() const {
-    return fichas_.empty() ? -1 : fichas_.back().getDerecha();
+int CadenaDomino::extremoIzquierdo() const {
+    if (cadena.empty()) {
+        return -1;
+    }
+    return cadena.front().getIzquierdo();
 }
 
-bool CadenaDomino::puedeColocar(const FichaDomino& ficha, Extremo extremo) const {
-    if (fichas_.empty()) {
+int CadenaDomino::extremoDerecho() const {
+    if (cadena.empty()) {
+        return -1;
+    }
+    return cadena.back().getDerecho();
+}
+
+bool CadenaDomino::puedeColocarIzquierda(const FichaDomino& ficha) const {
+    if (cadena.empty()) {
         return true;
     }
-    if (extremo == Extremo::IZQUIERDO) {
-        return ficha.tieneValor(getExtremoIzquierdo());
-    }
-    return ficha.tieneValor(getExtremoDerecho());
+    return ficha.contieneValor(extremoIzquierdo());
 }
 
-bool CadenaDomino::colocar(const FichaDomino& ficha, Extremo extremo) {
-    if (!puedeColocar(ficha, extremo)) {
-        return false;
-    }
-    if (fichas_.empty()) {
-        fichas_.push_back(ficha);
+bool CadenaDomino::puedeColocarDerecha(const FichaDomino& ficha) const {
+    if (cadena.empty()) {
         return true;
     }
-    if (extremo == Extremo::DERECHO) {
-        // La ficha nueva debe tener a su izquierda el valor del extremo derecho.
-        FichaDomino orientada =
-            (ficha.getIzquierda() == getExtremoDerecho()) ? ficha : ficha.invertida();
-        fichas_.push_back(orientada);
-    } else {
-        // La ficha nueva debe tener a su derecha el valor del extremo izquierdo.
-        FichaDomino orientada =
-            (ficha.getDerecha() == getExtremoIzquierdo()) ? ficha : ficha.invertida();
-        fichas_.insert(fichas_.begin(), orientada);
+    return ficha.contieneValor(extremoDerecho());
+}
+
+bool CadenaDomino::colocarIzquierda(const FichaDomino& ficha) {
+    if (cadena.empty()) {
+        cadena.push_front(ficha);
+        return true;
     }
-    return true;
+
+    int objetivo = extremoIzquierdo();
+    if (ficha.getDerecho() == objetivo) {
+        cadena.push_front(ficha);
+        return true;
+    }
+    if (ficha.getIzquierdo() == objetivo) {
+        cadena.push_front(ficha.invertida());
+        return true;
+    }
+    return false;
 }
 
-const vector<FichaDomino>& CadenaDomino::getFichas() const {
-    return fichas_;
+bool CadenaDomino::colocarDerecha(const FichaDomino& ficha) {
+    if (cadena.empty()) {
+        cadena.push_back(ficha);
+        return true;
+    }
+
+    int objetivo = extremoDerecho();
+    if (ficha.getIzquierdo() == objetivo) {
+        cadena.push_back(ficha);
+        return true;
+    }
+    if (ficha.getDerecho() == objetivo) {
+        cadena.push_back(ficha.invertida());
+        return true;
+    }
+    return false;
 }
 
-bool CadenaDomino::restaurar(const vector<FichaDomino>& fichas) {
-    for (size_t i = 0; i + 1 < fichas.size(); ++i) {
-        if (fichas[i].getDerecha() != fichas[i + 1].getIzquierda()) {
-            return false;
+int CadenaDomino::contarAparicionesNumero(int valor) const {
+    int conteo = 0;
+    for (size_t i = 0; i < cadena.size(); ++i) {
+        if (cadena[i].getIzquierdo() == valor) {
+            conteo += 1;
+        }
+        if (cadena[i].getDerecho() == valor) {
+            conteo += 1;
         }
     }
-    fichas_ = fichas;
+    return conteo;
+}
+
+const std::deque<FichaDomino>& CadenaDomino::obtenerFichas() const {
+    return cadena;
+}
+
+std::string CadenaDomino::aTexto() const {
+    if (cadena.empty()) {
+        return "(Mesa vacia)";
+    }
+    std::ostringstream oss;
+    for (size_t i = 0; i < cadena.size(); ++i) {
+        oss << cadena[i].aTexto();
+    }
+    return oss.str();
+}
+
+std::string CadenaDomino::serializar() const {
+    if (cadena.empty()) {
+        return "VACIO";
+    }
+    std::ostringstream oss;
+    for (size_t i = 0; i < cadena.size(); ++i) {
+        if (i > 0) {
+            oss << ",";
+        }
+        oss << cadena[i].serializar();
+    }
+    return oss.str();
+}
+
+bool CadenaDomino::deserializar(const std::string& texto) {
+    limpiar();
+    std::string limpio = Consola::recortarEspacios(texto);
+    if (limpio == "VACIO") {
+        return true;
+    }
+    if (limpio.empty()) {
+        return false;
+    }
+
+    std::vector<std::string> tokens = Consola::dividir(limpio, ',');
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        FichaDomino ficha;
+        if (!FichaDomino::deserializar(tokens[i], ficha)) {
+            limpiar();
+            return false;
+        }
+
+        if (!cadena.empty() && cadena.back().getDerecho() != ficha.getIzquierdo()) {
+            limpiar();
+            return false;
+        }
+        cadena.push_back(ficha);
+    }
     return true;
 }
+
+

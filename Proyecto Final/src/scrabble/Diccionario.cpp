@@ -1,67 +1,57 @@
 #include "Diccionario.h"
-
+#include "../nucleo/Consola.h"
 #include <fstream>
+#include <cctype>
 
-using namespace std;
+Diccionario::Diccionario() {}
 
-Diccionario::Diccionario() : palabras_(), cargado_(false), ignoradas_(0) {}
+void Diccionario::limpiar() {
+    palabras.clear();
+}
 
-bool Diccionario::cargar(const string& ruta, string& error) {
-    palabras_.clear();
-    cargado_ = false;
-    ignoradas_ = 0;
-
-    ifstream archivo(ruta.c_str());
-    if (!archivo.good()) {
-        error = "No se pudo abrir el diccionario en '" + ruta + "'.";
+bool Diccionario::cargarDesdeArchivo(const std::string& rutaArchivo) {
+    std::ifstream archivo(rutaArchivo.c_str());
+    if (!archivo.is_open()) {
         return false;
     }
 
-    string linea;
-    while (getline(archivo, linea)) {
-        string palabra;
-        bool valida = true;
-        for (size_t i = 0; i < linea.size(); ++i) {
-            char caracter = linea[i];
-            if (caracter == '\r' || caracter == ' ' || caracter == '\t') {
-                continue;   // se descartan espacios y fin de linea de Windows
-            }
-            if (caracter >= 'a' && caracter <= 'z') {
-                caracter = static_cast<char>(caracter - 'a' + 'A');
-            }
-            if (caracter < 'A' || caracter > 'Z') {
-                valida = false;
+    limpiar();
+    std::string linea;
+    while (std::getline(archivo, linea)) {
+        std::string limpia = Consola::aMayusculas(Consola::recortarEspacios(linea));
+        if (limpia.size() < 2 || limpia.size() > 10) {
+            continue;
+        }
+
+        bool soloLetras = true;
+        for (size_t i = 0; i < limpia.size(); ++i) {
+            char c = limpia[i];
+            if (c < 'A' || c > 'Z') {
+                soloLetras = false;
                 break;
             }
-            palabra += caracter;
         }
-        if (valida && !palabra.empty()) {
-            palabras_.insert(palabra);
-        } else if (!linea.empty()) {
-            ++ignoradas_;
+
+        if (soloLetras) {
+            palabras.insert(limpia);
         }
     }
 
-    if (palabras_.empty()) {
-        error = "El diccionario '" + ruta + "' no contiene palabras validas (A-Z).";
-        return false;
-    }
-    cargado_ = true;
-    return true;
+    archivo.close();
+    return !palabras.empty();
 }
 
-bool Diccionario::contiene(const string& palabraMayusculas) const {
-    return palabras_.find(palabraMayusculas) != palabras_.end();
+bool Diccionario::contienePalabra(const std::string& palabra) const {
+    std::string buscada = Consola::aMayusculas(Consola::recortarEspacios(palabra));
+    return palabras.find(buscada) != palabras.end();
 }
 
-bool Diccionario::isCargado() const {
-    return cargado_;
+size_t Diccionario::cantidadPalabras() const {
+    return palabras.size();
 }
 
-size_t Diccionario::getTamano() const {
-    return palabras_.size();
+bool Diccionario::estaVacio() const {
+    return palabras.empty();
 }
 
-size_t Diccionario::getLineasIgnoradas() const {
-    return ignoradas_;
-}
+

@@ -1,86 +1,82 @@
 #include "FichaDomino.h"
+#include "../nucleo/Consola.h"
+#include <sstream>
 
-using namespace std;
+FichaDomino::FichaDomino() : ladoIzquierdo(0), ladoDerecho(0) {}
 
-bool FichaDomino::isValorValido(int valor) {
-    return valor >= 0 && valor <= VALOR_MAXIMO;
+FichaDomino::FichaDomino(int izquierdo, int derecho)
+    : ladoIzquierdo(izquierdo), ladoDerecho(derecho) {}
+
+int FichaDomino::getIzquierdo() const {
+    return ladoIzquierdo;
 }
 
-FichaDomino::FichaDomino() : izquierda_(0), derecha_(0) {}
-
-FichaDomino::FichaDomino(int izquierda, int derecha)
-    : izquierda_(isValorValido(izquierda) ? izquierda : 0),
-      derecha_(isValorValido(derecha) ? derecha : 0) {}
-
-int FichaDomino::getIzquierda() const {
-    return izquierda_;
+int FichaDomino::getDerecho() const {
+    return ladoDerecho;
 }
 
-int FichaDomino::getDerecha() const {
-    return derecha_;
+int FichaDomino::sumaPuntos() const {
+    return ladoIzquierdo + ladoDerecho;
 }
 
-bool FichaDomino::setIzquierda(int valor) {
-    if (!isValorValido(valor)) {
-        return false;
-    }
-    izquierda_ = valor;
-    return true;
+int FichaDomino::maxValor() const {
+    return (ladoIzquierdo > ladoDerecho) ? ladoIzquierdo : ladoDerecho;
 }
 
-bool FichaDomino::setDerecha(int valor) {
-    if (!isValorValido(valor)) {
-        return false;
-    }
-    derecha_ = valor;
-    return true;
+bool FichaDomino::esDoble() const {
+    return ladoIzquierdo == ladoDerecho;
 }
 
-int FichaDomino::getSuma() const {
-    return izquierda_ + derecha_;
-}
-
-int FichaDomino::getMayorValor() const {
-    return izquierda_ > derecha_ ? izquierda_ : derecha_;
-}
-
-bool FichaDomino::isDoble() const {
-    return izquierda_ == derecha_;
-}
-
-bool FichaDomino::tieneValor(int valor) const {
-    return izquierda_ == valor || derecha_ == valor;
+bool FichaDomino::contieneValor(int valor) const {
+    return ladoIzquierdo == valor || ladoDerecho == valor;
 }
 
 FichaDomino FichaDomino::invertida() const {
-    return FichaDomino(derecha_, izquierda_);
+    return FichaDomino(ladoDerecho, ladoIzquierdo);
 }
 
-bool FichaDomino::mismaFicha(const FichaDomino& otra) const {
-    return (izquierda_ == otra.izquierda_ && derecha_ == otra.derecha_) ||
-           (izquierda_ == otra.derecha_ && derecha_ == otra.izquierda_);
+bool FichaDomino::esValida() const {
+    return ladoIzquierdo >= 0 && ladoIzquierdo <= 6 &&
+           ladoDerecho >= 0 && ladoDerecho <= 6;
 }
 
-string FichaDomino::aTexto() const {
-    return to_string(izquierda_) + "-" + to_string(derecha_);
+bool FichaDomino::operator==(const FichaDomino& otra) const {
+    return (ladoIzquierdo == otra.ladoIzquierdo && ladoDerecho == otra.ladoDerecho) ||
+           (ladoIzquierdo == otra.ladoDerecho && ladoDerecho == otra.ladoIzquierdo);
 }
 
-string FichaDomino::aTextoVisible() const {
-    return "[" + to_string(izquierda_) + "|" + to_string(derecha_) + "]";
+std::string FichaDomino::aTexto() const {
+    std::ostringstream oss;
+    oss << "[" << ladoIzquierdo << "|" << ladoDerecho << "]";
+    return oss.str();
 }
 
-bool FichaDomino::desdeTexto(const string& texto, FichaDomino& salida) {
-    if (texto.size() != 3 || texto[1] != '-') {
+std::string FichaDomino::serializar() const {
+    std::ostringstream oss;
+    oss << ladoIzquierdo << "-" << ladoDerecho;
+    return oss.str();
+}
+
+bool FichaDomino::deserializar(const std::string& texto, FichaDomino& salida) {
+    std::vector<std::string> partes = Consola::dividir(Consola::recortarEspacios(texto), '-');
+    if (partes.size() != 2) {
         return false;
     }
-    if (texto[0] < '0' || texto[0] > '9' || texto[2] < '0' || texto[2] > '9') {
+
+    int izq = 0;
+    int der = 0;
+    if (!Consola::esEnteroValido(partes[0], izq) ||
+        !Consola::esEnteroValido(partes[1], der)) {
         return false;
     }
-    int izquierda = texto[0] - '0';
-    int derecha = texto[2] - '0';
-    if (!isValorValido(izquierda) || !isValorValido(derecha)) {
+
+    FichaDomino candidata(izq, der);
+    if (!candidata.esValida()) {
         return false;
     }
-    salida = FichaDomino(izquierda, derecha);
+
+    salida = candidata;
     return true;
 }
+
+

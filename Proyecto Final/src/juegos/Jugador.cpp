@@ -1,36 +1,28 @@
 #include "Jugador.h"
 
-using namespace std;
-
-Jugador::Jugador(const string& identificador, const string& nombre)
-    : identificador_(identificador), nombre_(nombre) {}
+Jugador::Jugador(const std::string& alias, TipoJugador tipo)
+    : alias(alias), tipo(tipo), puntaje(0) {}
 
 Jugador::~Jugador() {}
 
-const string& Jugador::getIdentificador() const {
-    return identificador_;
+const std::string& Jugador::getAlias() const {
+    return alias;
 }
 
-bool Jugador::setIdentificador(const string& identificador) {
-    if (identificador.empty()) {
-        return false;
-    }
-    identificador_ = identificador;
-    return true;
+TipoJugador Jugador::getTipo() const {
+    return tipo;
 }
 
-const string& Jugador::getNombre() const {
-    return nombre_;
+int Jugador::getPuntaje() const {
+    return puntaje;
 }
 
-bool Jugador::setNombre(const string& nombre) {
-    if (nombre.empty()) {
-        return false;
-    }
-    nombre_ = nombre;
-    return true;
+void Jugador::setPuntaje(int nuevoPuntaje) {
+    puntaje = nuevoPuntaje;
 }
 
-string Jugador::getClave() const {
-    return string(1, getTipoSerializado()) + ":" + identificador_;
+void Jugador::sumarPuntaje(int delta) {
+    puntaje += delta;
 }
+
+
